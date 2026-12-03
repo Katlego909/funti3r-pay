@@ -3,7 +3,7 @@ import axios from 'axios';
 import { query } from '@funti3r/database';
 import * as stellar from '../lib/stellar.js';
 import { amountToUsd, getXlmUsd } from '../lib/fx.js';
-import { executePayout, payoutPayloadHash } from '../app.js';
+import { executePayout, payoutPayloadHash } from '../lib/payout.js';
 
 // The claimable-balance fallback prices the payout in XLM via live FX — pin the
 // rates so the conversion is assertable (and no real HTTP is attempted).

@@ -8,7 +8,7 @@ import * as escrow from '../lib/escrow.js';
 import { recordEscrowPaymentSafely } from '../lib/escrowAccounting.js';
 import { ensureCleared, screenEmployer } from '../lib/clearance.js';
 import { moneygramConfigured } from '../lib/moneygram.js';
-import { requireCompliance, resolveEnterpriseSecret } from '../app.js';
+import { requireCompliance, resolveEnterpriseSecret } from '../lib/payout.js';
 import { createEscrowBody } from '../lib/schemas.js';
 import { beginEscrowCreation, completeEscrowCreation, failEscrowCreation, recordCreationIntent } from '../lib/escrowCreation.js';
 import { SubmitOutcomeUnknownError, activateAccount, ensureAssetBalance } from '../lib/stellar.js';

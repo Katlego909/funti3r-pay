@@ -4,8 +4,8 @@ import * as db from '@funti3r/database';
 import * as stellar from '../lib/stellar.js';
 import { reconcileStalePayments, runDueSchedules } from '../scheduler.js';
 
-vi.mock('../app.js', () => ({ runBatchPayout: vi.fn() }));
-const { runBatchPayout } = await import('../app.js');
+vi.mock('../lib/payout.js', () => ({ runBatchPayout: vi.fn() }));
+const { runBatchPayout } = await import('../lib/payout.js');
 
 describe('reconcileStalePayments', () => {
   const query = vi.mocked(db.query);
