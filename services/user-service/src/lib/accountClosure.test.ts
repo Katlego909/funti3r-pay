@@ -66,7 +66,7 @@ test('the user row is locked before anything is checked, so a payout cannot slip
     return paymentBlockers();
   };
   const innerTransaction = deps.transaction;
-  deps.transaction = (fn) => innerTransaction((client) => fn({ query: deps.query }));
+  deps.transaction = (fn) => innerTransaction(() => fn({ query: deps.query }));
   await closeAccount(USER, 'worker', undefined, deps);
   assert.deepEqual(order, ['lock', 'team check', 'payment check']);
 });
