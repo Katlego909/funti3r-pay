@@ -3,7 +3,7 @@ import type { Escrow } from '../api/escrows.js';
 import { EmptyState, StatusBadge, ExportButtons } from '@funti3r/ui';
 import { useDisplayCurrency } from '../hooks/useDisplayCurrency.js';
 import { buildMilestoneRows, inTab, type MilestoneRow, type MilestoneTab } from '../lib/workerMilestones.js';
-import { exportMilestonesCSV, exportMilestonesPDF, type ExportMilestone } from '../utils/export.js';
+import { exportMilestonesCSV, exportMilestonesPDF, type ExportMilestone } from '../utils/export/milestones.js';
 
 export interface SubmitTarget {
   escrowId: string;

@@ -9,7 +9,8 @@ import {
   HiOutlineArrowTopRightOnSquare,
   HiOutlineLockClosed,
 } from 'react-icons/hi2';
-import { exportAnalyticsCSV, exportAnalyticsPDF, formatCompanyLabel } from '../utils/export.js';
+import { exportAnalyticsCSV, exportAnalyticsPDF } from '../utils/export/analytics.js';
+import { formatCompanyLabel } from '../utils/export/format.js';
 import { EmptyState, ErrorState, ExportButtons, MetricCard, SkeletonPage, StatusBadge, statusClass } from '@funti3r/ui';
 import {
   getSummary,

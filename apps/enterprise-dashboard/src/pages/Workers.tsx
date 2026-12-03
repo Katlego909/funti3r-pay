@@ -6,7 +6,7 @@ import { getKYCStatusBulk, getInvites, deleteInvite, type Worker, type KYCStatus
 import WorkerDetailDrawer from '../components/WorkerDetailDrawer.js';
 import { ConfirmDialog, EmptyState, ErrorState, Modal, PageHeader, ExportButtons, SkeletonPage, StatusBadge, KycBadge } from '@funti3r/ui';
 import InviteLinkModal from '../components/InviteLinkModal.js';
-import { exportWorkersCSV, exportWorkersPDF } from '../utils/export.js';
+import { exportWorkersCSV, exportWorkersPDF } from '../utils/export/workers.js';
 import { EXPLORER } from '@funti3r/ui';
 
 interface WorkerRow extends Worker {

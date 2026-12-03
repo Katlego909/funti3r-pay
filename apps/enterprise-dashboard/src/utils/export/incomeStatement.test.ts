@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { generateIncomeStatement, type IncomeStatementData } from './export.js';
+import { generateIncomeStatement, type IncomeStatementData } from './incomeStatement.js';
 
 const capture = vi.hoisted(() => ({ saved: null as { name: string; text: string } | null }));
 

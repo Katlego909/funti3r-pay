@@ -5,7 +5,7 @@ import { listAllPayments, getFxRates, getXlmPrice, type Payment } from '../api/p
 import { apiErrorMessage } from '@funti3r/web-core';
 import { makeDisplayCurrency } from '../lib/displayCurrency.js';
 import { EXPLORER, IS_MAINNET } from '@funti3r/ui';
-import { generateIncomeStatement } from '../utils/export.js';
+import { generateIncomeStatement } from '../utils/export/incomeStatement.js';
 import '../styles/IncomeStatement.css';
 
 /** YYYY-MM-DD of a date in the viewer's own timezone (toISOString would shift it to UTC, a day early east of GMT). */
