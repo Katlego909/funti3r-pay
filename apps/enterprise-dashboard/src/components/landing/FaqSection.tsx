@@ -49,7 +49,7 @@ const faqs = [
 ];
 
 /** FAQ accordion — one question open at a time. */
-export default function FaqSection() {
+export default function FaqSection(): JSX.Element {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   return (

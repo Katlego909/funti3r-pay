@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 
 /** Slim header shared by public standalone pages (legal, help center). */
-export default function PublicPageNav() {
+export default function PublicPageNav(): JSX.Element {
   return (
     <div style={{ borderBottom: '1px solid #e5e7eb', background: '#fff' }}>
       <div style={{ maxWidth: 900, margin: '0 auto', padding: '14px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>

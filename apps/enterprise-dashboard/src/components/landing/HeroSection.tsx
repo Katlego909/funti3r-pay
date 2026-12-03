@@ -10,7 +10,7 @@ interface HeroSectionProps {
 }
 
 /** Hero — headline, role-dependent CTAs, and the payout product mockup. */
-export default function HeroSection({ userType, onTalkToSales }: HeroSectionProps) {
+export default function HeroSection({ userType, onTalkToSales }: HeroSectionProps): JSX.Element {
   return (
     <div className="hero-bg">
       <section className="hero">

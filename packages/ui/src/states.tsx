@@ -14,7 +14,7 @@ import {
 } from 'react-icons/hi2';
 
 /** Shows its children only after `ms`: a load that finishes sooner never flashes a placeholder. */
-export function Delayed({ ms = 150, children }: { ms?: number; children: ReactNode }) {
+export function Delayed({ ms = 150, children }: { ms?: number; children: ReactNode }): JSX.Element | null {
   const [show, setShow] = useState(ms === 0);
   useEffect(() => {
     if (ms === 0) return;
@@ -27,12 +27,12 @@ export function Delayed({ ms = 150, children }: { ms?: number; children: ReactNo
 /** One shimmering placeholder block. */
 export function Skeleton({ width = '100%', height = 14, radius = 6, style }: {
   width?: number | string; height?: number | string; radius?: number; style?: CSSProperties;
-}) {
+}): JSX.Element {
   return <span className="skeleton" style={{ width, height, borderRadius: radius, ...style }} aria-hidden="true" />;
 }
 
 /** A few lines of text still loading. */
-export function SkeletonLines({ count = 3 }: { count?: number }) {
+export function SkeletonLines({ count = 3 }: { count?: number }): JSX.Element {
   return (
     <div className="skeleton-lines" aria-busy="true" aria-label="Loading">
       {Array.from({ length: count }, (_, i) => <Skeleton key={i} width={i === count - 1 ? '60%' : '100%'} />)}
@@ -41,7 +41,7 @@ export function SkeletonLines({ count = 3 }: { count?: number }) {
 }
 
 /** A row of metric cards still loading (the dashboards' headline figures). */
-export function SkeletonCards({ count = 5 }: { count?: number }) {
+export function SkeletonCards({ count = 5 }: { count?: number }): JSX.Element {
   return (
     <div className="metrics-grid" aria-busy="true" aria-label="Loading">
       {Array.from({ length: count }, (_, i) => (
@@ -56,7 +56,7 @@ export function SkeletonCards({ count = 5 }: { count?: number }) {
 }
 
 /** A table still loading: a header and a few rows, so the page keeps its shape. */
-export function SkeletonTable({ rows = 6, columns = 5 }: { rows?: number; columns?: number }) {
+export function SkeletonTable({ rows = 6, columns = 5 }: { rows?: number; columns?: number }): JSX.Element {
   return (
     <div className="skeleton-table" aria-busy="true" aria-label="Loading">
       {Array.from({ length: rows + 1 }, (_, r) => (
@@ -71,7 +71,7 @@ export function SkeletonTable({ rows = 6, columns = 5 }: { rows?: number; column
 }
 
 /** A whole page still loading: what a lazily loaded screen shows while its code arrives. */
-export function SkeletonPage() {
+export function SkeletonPage(): JSX.Element {
   return (
     <Delayed ms={200}>
       <div className="dashboard" aria-busy="true" aria-label="Loading">
@@ -102,7 +102,7 @@ export interface EmptyStateProps {
 }
 
 /** Nothing to show: centred, with a title, a line saying what will appear here, and the next step when there is one. */
-export function EmptyState({ title, message, action, icon, tone = 'neutral', compact = false }: EmptyStateProps) {
+export function EmptyState({ title, message, action, icon, tone = 'neutral', compact = false }: EmptyStateProps): JSX.Element {
   const Icon = icon ?? (tone === 'clear' ? HiOutlineCheckCircle : HiOutlineInboxStack);
   return (
     <div className={`state-empty${compact ? ' compact' : ''}${tone === 'clear' ? ' clear' : ''}`}>
@@ -129,7 +129,7 @@ const ERROR_WORDING: Record<StateErrorKind, { title: string; icon: ElementType }
 /** A part of the screen that failed to load, in its place: what went wrong and a Retry. */
 export function ErrorState({ message, kind = 'other', onRetry, compact = false }: {
   message?: string | null; kind?: StateErrorKind | null; onRetry?: () => void; compact?: boolean;
-}) {
+}): JSX.Element {
   const { title, icon: Icon } = ERROR_WORDING[kind ?? 'other'];
   const retryable = kind !== 'forbidden' && kind !== 'notFound';
   return (
@@ -149,7 +149,7 @@ export function ErrorState({ message, kind = 'other', onRetry, compact = false }
 }
 
 /** A Refresh button that spins while the screen reloads in the background (the data stays on screen). */
-export function RefreshButton({ onClick, refreshing, label = 'Refresh' }: { onClick: () => void; refreshing: boolean; label?: string }) {
+export function RefreshButton({ onClick, refreshing, label = 'Refresh' }: { onClick: () => void; refreshing: boolean; label?: string }): JSX.Element {
   return (
     <button type="button" className="btn-secondary refresh-button" onClick={onClick} disabled={refreshing} aria-busy={refreshing}>
       <HiOutlineArrowPath size={15} className={refreshing ? 'spin' : undefined} /> {refreshing ? 'Refreshing…' : label}

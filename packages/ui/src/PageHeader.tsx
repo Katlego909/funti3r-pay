@@ -7,7 +7,7 @@ interface PageHeaderProps {
 }
 
 /** Standard page header: title/subtitle on the left, action buttons on the right. */
-export default function PageHeader({ title, subtitle, actions }: PageHeaderProps) {
+export default function PageHeader({ title, subtitle, actions }: PageHeaderProps): JSX.Element {
   return (
     <div className="dashboard-header">
       <div>

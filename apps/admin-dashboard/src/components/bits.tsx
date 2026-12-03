@@ -7,7 +7,7 @@ import {
 import type { Loaded } from '@funti3r/web-core';
 import { short } from '../format';
 
-export function Card({ title, actions, children }: { title?: string; actions?: ReactNode; children: ReactNode }) {
+export function Card({ title, actions, children }: { title?: string; actions?: ReactNode; children: ReactNode }): JSX.Element {
   return (
     <section className="section admin-section">
       {(title || actions) && (
@@ -34,7 +34,7 @@ export function Table<T>({ rows, columns, empty = 'Nothing here.', rowKey, onRow
   onRowClick?: (row: T) => void;
   /** New rows are loading (a filter changed, a refresh): the current ones stay, dimmed, instead of blanking. */
   refreshing?: boolean;
-}) {
+}): JSX.Element {
   if (!rows?.length) return <EmptyState {...(typeof empty === 'string' ? { title: empty } : empty)} />;
   return (
     <div className={`table-responsive${refreshing ? ' is-refreshing' : ''}`} aria-busy={refreshing}>
@@ -64,31 +64,31 @@ const TONE: Record<string, Tone> = {
 const VARIANT = { good: 'completed', bad: 'failed', warn: 'pending' } as const;
 
 /** A status as the dashboard shows one (its status badge): green when done or fine, red when failed or held, amber otherwise. */
-export function Pill({ value, tone }: { value: string | null | undefined; tone?: Tone }) {
+export function Pill({ value, tone }: { value: string | null | undefined; tone?: Tone }): JSX.Element {
   const label = value ? value.replace(/_/g, ' ') : 'none';
   return <StatusBadge variant={VARIANT[tone ?? (value ? TONE[value] : undefined) ?? 'warn']} style={{ textTransform: 'capitalize' }}>{label}</StatusBadge>;
 }
 
 /** An id or address shortened, with the full value on hover and a copy button. */
-export function Id({ value, keep }: { value: string | null | undefined; keep?: number }) {
+export function Id({ value, keep }: { value: string | null | undefined; keep?: number }): JSX.Element {
   if (!value) return <span className="admin-muted">—</span>;
   return <span className="admin-id" title={value}><code>{short(value, keep)}</code><CopyButton text={value} /></span>;
 }
 
 /** A transaction hash linked to the Stellar explorer. */
-export function Tx({ hash }: { hash: string | null | undefined }) {
+export function Tx({ hash }: { hash: string | null | undefined }): JSX.Element {
   if (!hash) return <span className="admin-muted">—</span>;
   return <a href={`${EXPLORER}/tx/${hash}`} target="_blank" rel="noreferrer" title={hash}><code>{short(hash)}</code></a>;
 }
 
 /** An account, linked to its detail page. */
-export function AccountLink({ id, email }: { id: string | null | undefined; email?: string | null }) {
+export function AccountLink({ id, email }: { id: string | null | undefined; email?: string | null }): JSX.Element {
   if (!id) return <span className="admin-muted">{email ?? '—'}</span>;
   return <Link to={`/accounts/${id}`}>{email ?? short(id)}</Link>;
 }
 
 /** Label / value pairs, two columns wide. */
-export function Facts({ items }: { items: [string, ReactNode][] }) {
+export function Facts({ items }: { items: [string, ReactNode][] }): JSX.Element {
   return (
     <dl className="admin-facts">
       {items.map(([label, value]) => (
@@ -101,7 +101,7 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
 /** Newer / older buttons under a list, with which rows are shown and, when known, how many there are. */
 export function Pager({ offset, shown, pageSize, total, onPage }: {
   offset: number; shown: number; pageSize: number; total?: number; onPage: (offset: number) => void;
-}) {
+}): JSX.Element | null {
   const last = total !== undefined ? offset + shown >= total : shown < pageSize;
   if (!shown && offset === 0) return null; // an empty list needs no pager
   return (
@@ -116,10 +116,10 @@ export function Pager({ offset, shown, pageSize, total, onPage }: {
 }
 
 /** A text filter applied on Enter (or Filter), with Clear once something is applied. */
-export function FilterInput({ value, placeholder, onApply }: { value: string; placeholder: string; onApply: (v: string) => void }) {
+export function FilterInput({ value, placeholder, onApply }: { value: string; placeholder: string; onApply: (v: string) => void }): JSX.Element {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
-  const submit = (e: FormEvent) => { e.preventDefault(); onApply(draft.trim()); };
+  const submit = (e: FormEvent): void => { e.preventDefault(); onApply(draft.trim()); };
   return (
     <form onSubmit={submit} className="admin-filter-search">
       <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
@@ -132,7 +132,7 @@ export function FilterInput({ value, placeholder, onApply }: { value: string; pl
 /** Tabs across the top of a list (the dashboard's status tabs), each with an optional count. */
 export function Tabs<T extends string>({ tabs, active, onChange }: {
   tabs: { key: T; label: string; count?: number }[]; active: T; onChange: (key: T) => void;
-}) {
+}): JSX.Element {
   return (
     <div className="payments-status-tabs">
       {tabs.map((t) => (
@@ -152,7 +152,7 @@ export function Tabs<T extends string>({ tabs, active, onChange }: {
 export function LoadState({ state, skeleton = 'table' }: {
   state: Pick<Loaded<unknown>, 'data' | 'error' | 'errorKind' | 'loading' | 'reload'>;
   skeleton?: 'table' | 'cards' | 'lines';
-}) {
+}): JSX.Element | null {
   if (state.error) {
     return <ErrorState message={state.error} kind={state.errorKind} onRetry={() => void state.reload()} compact={state.data !== null} />;
   }

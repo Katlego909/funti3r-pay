@@ -99,7 +99,7 @@ async function executeSchedule(
       throw new Error(String(response.body.error ?? `batch answered ${response.httpStatus}`));
     }
     // 409: this occurrence's batch is still running elsewhere; it is recorded as in progress, never re-sent.
-    const data = response.httpStatus === 409 ? { status: 'processing' } : response.body as Record<string, any>;
+    const data = response.httpStatus === 409 ? { status: 'processing' } : response.body as BatchAnswer;
 
     // 'processing' means some payments are still awaiting their on-chain verdict: money may well have moved, so the
     // run is not a failure; 'partial' is the closest outcome the schedule records (the watchdog settles each payment).
@@ -115,8 +115,8 @@ async function executeSchedule(
       completed: data.completedCount,
       failed: data.failedCount,
     });
-  } catch (err: any) {
-    const detail = err?.message ?? String(err);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
     logger.error('Schedule run failed', { scheduleId: id, name, error: detail });
     runStatus = 'failed';
     outcome = { error: detail };
@@ -126,6 +126,15 @@ async function executeSchedule(
 }
 
 interface RunOutcome { error?: string; batchId?: string }
+
+/** What a scheduled run reads from the batch's answer. */
+interface BatchAnswer {
+  status?: unknown;
+  batchId?: string;
+  completedCount?: number;
+  failedCount?: number;
+  results?: Array<{ status: string; error?: string }>;
+}
 
 /** Why the payments of a run failed, each reason once: "Worker KYC not verified (2); Worker Stellar account not found". */
 export function failureSummary(results: Array<{ status: string; error?: string }> | undefined): string | undefined {

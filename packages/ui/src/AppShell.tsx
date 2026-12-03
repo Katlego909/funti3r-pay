@@ -31,7 +31,7 @@ function readCollapsed(): boolean {
 }
 
 /** A link is active on its own page and on the pages beneath it (/accounts/x under /accounts); "/" only on itself. */
-const isActive = (to: string, path: string) => (to === '/' ? path === '/' : path === to || path.startsWith(`${to}/`));
+const isActive = (to: string, path: string): boolean => (to === '/' ? path === '/' : path === to || path.startsWith(`${to}/`));
 
 /**
  * The signed-in frame every Funti3rPay web app shares: a collapsible sidebar (a drawer on phones) and a top bar with
@@ -39,7 +39,7 @@ const isActive = (to: string, path: string) => (to === '/' ? path === '/' : path
  */
 export default function AppShell({
   nav, footerLinks = [], menuLinks = [], titleFor, search, topbarExtras, user, onSignOut, children,
-}: AppShellProps) {
+}: AppShellProps): JSX.Element {
   const location = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCollapsed);
@@ -57,7 +57,7 @@ export default function AppShell({
   const displayName = email.split('@')[0];
   const initials = displayName.slice(0, 2).toUpperCase() || 'U';
 
-  const navLink = ({ to, icon: Icon, label }: NavItem) => (
+  const navLink = ({ to, icon: Icon, label }: NavItem): JSX.Element => (
     <Link
       key={to}
       to={to}

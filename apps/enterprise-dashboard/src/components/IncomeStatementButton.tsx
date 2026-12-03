@@ -9,7 +9,7 @@ import { generateIncomeStatement } from '../utils/export.js';
 import '../styles/IncomeStatement.css';
 
 /** YYYY-MM-DD of a date in the viewer's own timezone (toISOString would shift it to UTC, a day early east of GMT). */
-const localDay = (d: Date) =>
+const localDay = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 type Preset = 'this-year' | 'last-year' | 'last-12' | 'last-month' | 'custom';
@@ -33,7 +33,7 @@ const PRESETS: Array<[Exclude<Preset, 'custom'>, string]> = [
 ];
 
 /** Worker's "Income statement": completed payments over a chosen period, as a PDF with on-chain proof per line. */
-export default function IncomeStatementButton({ workerId, workerEmail }: { workerId: string; workerEmail: string }) {
+export default function IncomeStatementButton({ workerId, workerEmail }: { workerId: string; workerEmail: string }): JSX.Element {
   const [open, setOpen] = useState(false);
   const [preset, setPreset] = useState<Preset>('this-year');
   const [[from, to], setRange] = useState(() => presetRange('this-year'));
@@ -59,9 +59,9 @@ export default function IncomeStatementButton({ workerId, workerEmail }: { worke
   // Escape or a click outside closes the panel and returns focus to the button.
   useEffect(() => {
     if (!open) return;
-    const close = () => { setOpen(false); triggerRef.current?.focus(); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
-    const onDown = (e: MouseEvent) => { if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false); };
+    const close = (): void => { setOpen(false); triggerRef.current?.focus(); };
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') close(); };
+    const onDown = (e: MouseEvent): void => { if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false); };
     document.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onDown);
     return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('mousedown', onDown); };
@@ -78,13 +78,13 @@ export default function IncomeStatementButton({ workerId, workerEmail }: { worke
   }, [payments, from, to, valid]);
   const payers = new Set(inPeriod.map((p) => p.company_name || 'Employer')).size;
 
-  function choose(p: Exclude<Preset, 'custom'>) {
+  function choose(p: Exclude<Preset, 'custom'>): void {
     setPreset(p);
     setRange(presetRange(p));
   }
   // Editing one end past the other moves the other end along (a later start runs to today, an earlier end pulls
   // the start back), so the range never turns invalid while someone is picking dates.
-  function setDate(which: 0 | 1, value: string) {
+  function setDate(which: 0 | 1, value: string): void {
     setPreset('custom');
     setRange(([f, t]) => {
       if (!value) return which === 0 ? [value, t] : [f, value];
@@ -93,7 +93,7 @@ export default function IncomeStatementButton({ workerId, workerEmail }: { worke
     });
   }
 
-  async function download() {
+  async function download(): Promise<void> {
     setBusy(true);
     try {
       const [xlmUsd, rates] = await Promise.all([getXlmPrice(), getFxRates()]);

@@ -16,7 +16,7 @@ import { useLoad } from '@funti3r/web-core';
 const WIDTH = 520;
 
 /** What was recorded about one record, newest first, compact enough for a drawer. `version` reloads it after an action. */
-function AuditTrail({ entityId, version = 0 }: { entityId: string; version?: number }) {
+function AuditTrail({ entityId, version = 0 }: { entityId: string; version?: number }): JSX.Element {
   const trail = useLoad(() => admin.audit({ entityId, limit: 20 }), [entityId, version], { resetOnChange: true });
   const data = trail.data;
   return (
@@ -37,7 +37,7 @@ function AuditTrail({ entityId, version = 0 }: { entityId: string; version?: num
   );
 }
 
-export function PaymentDrawer({ payment, onClose }: { payment: Row | null; onClose: () => void }) {
+export function PaymentDrawer({ payment, onClose }: { payment: Row | null; onClose: () => void }): JSX.Element {
   const p = payment;
   return (
     <SlideOver openKey={p?.id} title="Payment" onClose={onClose} width={WIDTH}>
@@ -66,7 +66,7 @@ export function PaymentDrawer({ payment, onClose }: { payment: Row | null; onClo
   );
 }
 
-export function EscrowDrawer({ escrowId, onClose, onChanged }: { escrowId: string | null; onClose: () => void; onChanged: () => void }) {
+export function EscrowDrawer({ escrowId, onClose, onChanged }: { escrowId: string | null; onClose: () => void; onChanged: () => void }): JSX.Element {
   const detail = useLoad(async () => (escrowId ? admin.escrow(escrowId) : null), [escrowId], { resetOnChange: true });
   const [action, setAction] = useState<ReasonAction | null>(null);
   const [version, setVersion] = useState(0);
@@ -133,7 +133,7 @@ export function EscrowDrawer({ escrowId, onClose, onChanged }: { escrowId: strin
   );
 }
 
-export function CashoutDrawer({ cashout, onClose }: { cashout: Row | null; onClose: () => void }) {
+export function CashoutDrawer({ cashout, onClose }: { cashout: Row | null; onClose: () => void }): JSX.Element {
   const c = cashout;
   return (
     <SlideOver openKey={c?.id} title="Cash-out" onClose={onClose} width={WIDTH}>
@@ -161,7 +161,7 @@ export function CashoutDrawer({ cashout, onClose }: { cashout: Row | null; onClo
   );
 }
 
-export function BatchDrawer({ batch, onClose }: { batch: Row | null; onClose: () => void }) {
+export function BatchDrawer({ batch, onClose }: { batch: Row | null; onClose: () => void }): JSX.Element {
   const b = batch;
   const payments = useLoad(async () => (b ? (await admin.payments({ batchId: b.id, limit: 200 })).payments : []), [b?.id], { resetOnChange: true });
   const unsent: Row[] = Array.isArray(b?.unsent) ? b!.unsent : [];
@@ -206,7 +206,7 @@ export function BatchDrawer({ batch, onClose }: { batch: Row | null; onClose: ()
   );
 }
 
-export function ScheduleDrawer({ scheduleId, onClose }: { scheduleId: string | null; onClose: () => void }) {
+export function ScheduleDrawer({ scheduleId, onClose }: { scheduleId: string | null; onClose: () => void }): JSX.Element {
   const detail = useLoad(async () => (scheduleId ? admin.schedule(scheduleId) : null), [scheduleId], { resetOnChange: true });
   const s = detail.data?.schedule;
   const total = detail.data?.items.reduce((n, i) => n + Number(i.amount_usd), 0) ?? 0;
@@ -241,7 +241,7 @@ export function ScheduleDrawer({ scheduleId, onClose }: { scheduleId: string | n
 }
 
 /** The whole audit record: the detail as recorded, and links to what it was about and who did it. */
-export function AuditEventDrawer({ event, onClose }: { event: Row | null; onClose: () => void }) {
+export function AuditEventDrawer({ event, onClose }: { event: Row | null; onClose: () => void }): JSX.Element {
   const e = event;
   const target = e?.entity_type === 'user' ? `/accounts/${e.entity_id}`
     : e?.entity_type === 'payment' && e.detail?.batchId ? `/money?batchId=${e.detail.batchId}` : null;
@@ -267,7 +267,7 @@ export function AuditEventDrawer({ event, onClose }: { event: Row | null; onClos
 }
 
 /** A quick look at an account from a list, with the full page one click away. */
-export function AccountDrawer({ accountId, onClose }: { accountId: string | null; onClose: () => void }) {
+export function AccountDrawer({ accountId, onClose }: { accountId: string | null; onClose: () => void }): JSX.Element {
   const account = useLoad(async () => (accountId ? admin.account(accountId) : null), [accountId], { resetOnChange: true });
   const wallet = useLoad(async () => (accountId ? admin.money(accountId) : null), [accountId], { resetOnChange: true });
   const kyc = useLoad(async () => (accountId ? (await admin.kycStatuses([accountId])).statuses[accountId] : null), [accountId], { resetOnChange: true });
@@ -307,7 +307,7 @@ export function AccountDrawer({ accountId, onClose }: { accountId: string | null
 }
 
 /** A quick look at a company from a list, with the full page one click away. */
-export function CompanyDrawer({ companyId, onClose }: { companyId: string | null; onClose: () => void }) {
+export function CompanyDrawer({ companyId, onClose }: { companyId: string | null; onClose: () => void }): JSX.Element {
   const company = useLoad(async () => (companyId ? admin.company(companyId) : null), [companyId], { resetOnChange: true });
   const c = company.data?.company;
   return (
@@ -344,12 +344,12 @@ export type DrawerKind = 'payment' | 'escrow' | 'cashout' | 'batch' | 'schedule'
  * Which record's drawer is open on a page, and the drawers themselves. A table opens one with
  * `onRowClick={drawers.open('payment')}` (or `open('account', 'user_id')` when the id is in another column).
  */
-export function useDrawers(onChanged: () => void = () => undefined) {
+export function useDrawers(onChanged: () => void = () => undefined): { open: (kind: DrawerKind, idKey?: string) => (row: Row) => void; element: JSX.Element } {
   const [state, setState] = useState<{ kind: DrawerKind; row: Row } | null>(null);
-  const close = () => setState(null);
+  const close = (): void => setState(null);
   const open = (kind: DrawerKind, idKey = 'id') => (row: Row) => setState({ kind, row: { ...row, id: row[idKey] } });
-  const row = (kind: DrawerKind) => (state?.kind === kind ? state.row : null);
-  const id = (kind: DrawerKind) => (row(kind)?.id as string | undefined) ?? null;
+  const row = (kind: DrawerKind): Row | null => (state?.kind === kind ? state.row : null);
+  const id = (kind: DrawerKind): string | null => (row(kind)?.id as string | undefined) ?? null;
   const element = (
     <>
       <PaymentDrawer payment={row('payment')} onClose={close} />

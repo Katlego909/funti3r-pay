@@ -10,7 +10,7 @@ installProcessHandlers(logger);
 
 // ── Bootstrap ─────────────────────────────────────────────────────────────────
 
-async function start() {
+async function start(): Promise<void> {
   await initPostgres();
   logger.info('PostgreSQL connected');
   const __dirname = dirname(fileURLToPath(import.meta.url));

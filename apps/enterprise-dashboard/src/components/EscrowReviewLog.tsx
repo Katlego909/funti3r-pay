@@ -18,10 +18,10 @@ function shortLink(link: string, max = 52): string {
   }
 }
 
-const fmtDate = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const fmtDate = (iso: string): string => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /** Who submitted, approved or sent back each milestone, with their note and links. */
-export default function EscrowReviewLog({ escrow }: { escrow: Escrow }) {
+export default function EscrowReviewLog({ escrow }: { escrow: Escrow }): JSX.Element {
   const events = escrow.reviewEvents ?? [];
   if (!events.length) {
     return <p style={{ fontSize: '0.82rem', color: '#6b7280' }}>No review activity yet.</p>;

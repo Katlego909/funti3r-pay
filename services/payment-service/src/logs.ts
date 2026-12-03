@@ -2,6 +2,14 @@ import { createLogger } from '@funti3r/shared-utils';
 
 const logger = createLogger('PaymentLogs');
 
+/** What a log entry may carry: the ids the log index picks out, plus anything else a caller attaches. */
+export interface LogDetails {
+  paymentId?: string;
+  txHash?: string;
+  status?: string;
+  [key: string]: unknown;
+}
+
 export interface PaymentLog {
   timestamp: string;
   level: 'info' | 'warn' | 'error';
@@ -10,7 +18,7 @@ export interface PaymentLog {
   paymentId?: string;
   txHash?: string;
   status?: string;
-  details?: any;
+  details?: LogDetails;
 }
 
 // In-memory log store (in production, use database or logging service)
@@ -21,7 +29,7 @@ export function addLog(
   level: 'info' | 'warn' | 'error',
   component: string,
   action: string,
-  details?: any
+  details?: LogDetails
 ): void {
   const log: PaymentLog = {
     timestamp: new Date().toISOString(),

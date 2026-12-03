@@ -9,8 +9,9 @@
  * escrows, unsettled payments or cash-outs, active payroll (payment-service decides those), or a company the user owns
  * that still has other members (ownership cannot be transferred yet).
  */
+import type { Rows } from '@funti3r/database';
 
-interface Rows { rows: any[] }
+
 type Query = (sql: string, params?: unknown[]) => Promise<Rows>;
 
 export interface ClosureDeps {

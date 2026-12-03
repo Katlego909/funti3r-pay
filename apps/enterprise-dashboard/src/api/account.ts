@@ -28,7 +28,7 @@ async function orNull<T>(load: () => Promise<T>): Promise<T | null> {
  * Everything the platform holds about the signed-in user, gathered from each service that owns a part of it
  * ("Download my data", POPIA s23 / NDPA access right).
  */
-export async function collectMyData(userId: string, role: string) {
+export async function collectMyData(userId: string, role: string): Promise<Record<string, unknown>> {
   const [account, kyc, kycHistory, payments, escrows, cashouts] = await Promise.all([
     api.get('/users/me/export').then((r) => r.data),
     orNull(() => api.get(`/compliance/${userId}`).then((r) => r.data)),

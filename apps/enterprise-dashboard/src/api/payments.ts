@@ -1,4 +1,5 @@
 import { api } from '@funti3r/web-core';
+import { isAxiosError } from 'axios';
 
 export interface Payment {
   id: string;
@@ -92,10 +93,11 @@ export async function getFxRates(): Promise<Record<string, number>> {
  * clear answer (no response, a gateway 5xx, a 409 "still processing") may still pay: keep the key so a retry is
  * recognised as the same payment instead of becoming a second one.
  */
-export function isFinalPayoutError(err: any): boolean {
-  const res = err?.response;
-  if (!res || res.status === 409) return false;
-  return res.status < 500 || res.data?.status === 'failed';
+export function isFinalPayoutError(err: unknown): boolean {
+  if (!isAxiosError<{ status?: string }>(err) || !err.response) return false;
+  const { status, data } = err.response;
+  if (status === 409) return false;
+  return status < 500 || data?.status === 'failed';
 }
 
 export interface BatchItemResult {

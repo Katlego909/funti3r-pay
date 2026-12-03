@@ -21,7 +21,7 @@ const RECOVERY_TTL_SEC = 15 * 60; // 15 minutes
  * on a new device. Always responds 200 even if the email is unknown (prevents
  * email enumeration).
  */
-const recoveryStartHandler = async (req: express.Request, res: express.Response) => {
+const recoveryStartHandler = async (req: express.Request, res: express.Response): Promise<express.Response> => {
   const { email } = req.body as { email?: string };
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ error: 'Valid email required' });
@@ -63,7 +63,7 @@ registerAuthRoute(router, 'recovery/start', recoveryStartHandler, { bareAlias: f
  * Verifies the magic link token, issues an access + refresh token pair,
  * and deletes the recovery token (single-use).
  */
-const recoveryVerifyHandler = async (req: express.Request, res: express.Response) => {
+const recoveryVerifyHandler = async (req: express.Request, res: express.Response): Promise<express.Response> => {
   const { token } = req.body as { token?: string };
   if (!token) return res.status(400).json({ error: 'Token required' });
 

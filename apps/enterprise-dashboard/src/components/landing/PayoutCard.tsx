@@ -18,7 +18,7 @@ export default function PayoutCard({
   receiveAmount = 'R8,210.75',
   receiveCurrency = 'ZAR',
   flagCc = 'za',
-}: PayoutCardProps) {
+}: PayoutCardProps): JSX.Element {
   return (
     <div className="hero-card">
       <div className="hero-card-head">

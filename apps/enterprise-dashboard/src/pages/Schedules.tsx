@@ -31,14 +31,14 @@ function totalUsd(items: ScheduleItem[]): number {
   return items.reduce((s, i) => s + i.amountUsd, 0);
 }
 
-function statusBadge(s: Schedule) {
+function statusBadge(s: Schedule): JSX.Element {
   if (s.status === 'paused') return <StatusBadge variant="pending">Paused</StatusBadge>;
   if (s.last_run_status === 'failed') return <StatusBadge variant="failed">Last run failed</StatusBadge>;
   if (s.last_run_status === 'partial') return <StatusBadge variant="pending">Last run partial</StatusBadge>;
   return <StatusBadge variant="completed">Active</StatusBadge>;
 }
 
-export default function Schedules() {
+export default function Schedules(): JSX.Element {
   const user = useAuthStore((s) => s.user);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [workers, setWorkers] = useState<WorkerOption[]>([]);
@@ -74,7 +74,7 @@ export default function Schedules() {
       .finally(() => setLoading(false));
   }, [user, attempt]);
 
-  function openForm() {
+  function openForm(): void {
     setName('');
     setFrequency('monthly');
     setRunDay('1');
@@ -83,11 +83,11 @@ export default function Schedules() {
     setFormOpen(true);
   }
 
-  function updateRow(i: number, patch: Partial<ScheduleRow>) {
+  function updateRow(i: number, patch: Partial<ScheduleRow>): void {
     setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
   }
 
-  async function handleCreate(e: FormEvent) {
+  async function handleCreate(e: FormEvent): Promise<void> {
     e.preventDefault();
     const items = rows
       .filter((r) => r.workerId && r.amountUsd && Number(r.amountUsd) > 0)
@@ -105,14 +105,14 @@ export default function Schedules() {
       setFormOpen(false);
       const updated = await listSchedules();
       setSchedules(updated);
-    } catch (err: any) {
+    } catch (err) {
       toast.error(apiErrorMessage(err, 'Failed to create schedule'));
     } finally {
       setSubmitting(false);
     }
   }
 
-  async function handleToggle(schedule: Schedule) {
+  async function handleToggle(schedule: Schedule): Promise<void> {
     const next = schedule.status === 'active' ? 'paused' : 'active';
     try {
       await updateScheduleStatus(schedule.id, next);
@@ -125,7 +125,7 @@ export default function Schedules() {
     }
   }
 
-  async function confirmDelete() {
+  async function confirmDelete(): Promise<void> {
     if (!pendingDelete) return;
     const schedule = pendingDelete;
     setPendingDelete(null);

@@ -7,7 +7,7 @@ interface ExportButtonsProps {
 }
 
 /** The CSV/PDF export pair shown in page headers. */
-export default function ExportButtons({ onCSV, onPDF, exporting = false }: ExportButtonsProps) {
+export default function ExportButtons({ onCSV, onPDF, exporting = false }: ExportButtonsProps): JSX.Element {
   return (
     <div className="export-btn-group">
       <button className="btn-export" disabled={exporting} onClick={onCSV}>

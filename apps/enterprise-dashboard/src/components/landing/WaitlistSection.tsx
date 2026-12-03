@@ -13,12 +13,12 @@ const UPCOMING_CORRIDORS = [
 ];
 
 /** Waitlist email capture + upcoming-corridors mockup. */
-export default function WaitlistSection() {
+export default function WaitlistSection(): JSX.Element {
   const [waitlistEmail, setWaitlistEmail] = useState('');
   const [waitlistStatus, setWaitlistStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
   const [waitlistError, setWaitlistError] = useState('');
 
-  async function handleWaitlistSubmit(e: FormEvent) {
+  async function handleWaitlistSubmit(e: FormEvent): Promise<void> {
     e.preventDefault();
     if (waitlistStatus === 'submitting') return;
     if (!isValidEmail(waitlistEmail)) {

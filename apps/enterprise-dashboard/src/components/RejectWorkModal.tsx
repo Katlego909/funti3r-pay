@@ -11,16 +11,16 @@ interface Props {
 }
 
 /** Employer sends submitted work back with a reason; nothing happens on-chain. */
-export default function RejectWorkModal({ target, onClose, onDone }: Props) {
+export default function RejectWorkModal({ target, onClose, onDone }: Props): JSX.Element {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
 
-  function close() {
+  function close(): void {
     setReason('');
     onClose();
   }
 
-  async function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent): Promise<void> {
     e.preventDefault();
     if (!target) return;
     setBusy(true);
@@ -29,7 +29,7 @@ export default function RejectWorkModal({ target, onClose, onDone }: Props) {
       toast.success('Sent back to the worker');
       close();
       onDone();
-    } catch (err: any) {
+    } catch (err) {
       toast.error(apiErrorMessage(err, 'Failed to send the work back'));
     } finally {
       setBusy(false);

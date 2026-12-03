@@ -11,6 +11,7 @@ import {
   accountMoney, escrowDetail, listAudit, listBatches, listCashouts, listEscrows, listPayments, listSchedules, opsOverview,
   scheduleDetail, type AdminViewDeps,
 } from '../lib/adminViews.js';
+import { httpStatusOf } from '../lib/horizonErrors.js';
 import { getAccountBalance, spendableXlm, sponsorPublicKey } from '../lib/stellar.js';
 import { contractState } from '../lib/escrow.js';
 import { reconcileEscrows } from '../lib/escrowReconcile.js';
@@ -23,8 +24,8 @@ const deps: AdminViewDeps = {
   balances: async (publicKey) => {
     try {
       return await getAccountBalance(publicKey);
-    } catch (err: any) {
-      if (err?.response?.status === 404) return []; // not on chain yet: nothing held
+    } catch (err) {
+      if (httpStatusOf(err) === 404) return []; // not on chain yet: nothing held
       throw err;
     }
   },

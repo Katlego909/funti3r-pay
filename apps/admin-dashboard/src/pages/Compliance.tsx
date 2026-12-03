@@ -16,7 +16,7 @@ type Tab = 'pending' | 'rejected' | 'expired' | 'sanctions';
  * lapsed), and sanctions screening (the loaded list, a manual refresh, and the people the screening flagged). Every
  * decision is made on the person's account page, where the KYC, its history and any sanctions match sit together.
  */
-export default function Compliance() {
+export default function Compliance(): JSX.Element {
   const list = useListParams();
   const tab = (list.get('tab') || 'pending') as Tab;
   const pending = useLoad(() => admin.kycQueue({ status: 'pending', limit: 1 }), []);
@@ -40,7 +40,7 @@ export default function Compliance() {
   );
 }
 
-function Queue({ status, offset, onPage }: { status: Exclude<Tab, 'sanctions'>; offset: number; onPage: (o: number) => void }) {
+function Queue({ status, offset, onPage }: { status: Exclude<Tab, 'sanctions'>; offset: number; onPage: (o: number) => void }): JSX.Element {
   const drawers = useDrawers();
   const page = useLoad(() => admin.kycQueue({ status, limit: PAGE, offset }), [status, offset]);
   const empty = {
@@ -68,13 +68,13 @@ function Queue({ status, offset, onPage }: { status: Exclude<Tab, 'sanctions'>; 
   );
 }
 
-function Sanctions({ flagged }: { flagged: ReturnType<typeof useLoad<{ flagged: Row[] }>> }) {
+function Sanctions({ flagged }: { flagged: ReturnType<typeof useLoad<{ flagged: Row[] }>> }): JSX.Element {
   const drawers = useDrawers();
   const status = useLoad(admin.sanctionsStatus, []);
   const [confirming, setConfirming] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  async function refresh() {
+  async function refresh(): Promise<void> {
     setConfirming(false);
     setRefreshing(true);
     try {

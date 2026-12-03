@@ -4,10 +4,9 @@
  *
  * Columns are always named: never SELECT * here, so no secret (custodial keys, password hashes) can leak into a view.
  */
-import { oneOf, pageOf, where, type AuditEntry } from '@funti3r/database';
+import { oneOf, pageOf, where, type AdminPage, type AuditEntry, type Row, type Rows } from '@funti3r/database';
 import { escapeLike, isUuid, NotFoundError, ValidationError } from '@funti3r/shared-utils';
 
-interface Rows { rows: any[] }
 export interface AdminDirectoryDeps {
   query: (sql: string, params?: unknown[]) => Promise<Rows>;
   audit: (entry: AuditEntry) => Promise<unknown>;
@@ -24,7 +23,7 @@ const STELLAR_ADDRESS = /^G[A-Z2-7]{55}$/;
  * Accounts and companies matching `q`: an account id or a Stellar address exactly, or part of an email or a company
  * name. Payment ids and transaction hashes are searched by payment-service (/admin/payments?q=).
  */
-export async function searchDirectory(q: string, deps: AdminDirectoryDeps) {
+export async function searchDirectory(q: string, deps: AdminDirectoryDeps): Promise<{ users: Row[]; companies: Row[] }> {
   const term = q.trim();
   if (term.length < 2) return { users: [], companies: [] };
   const like = `%${escapeLike(term)}%`;
@@ -61,7 +60,7 @@ export interface AccountListQuery { role?: string; status?: string; q?: string; 
  * Every account, newest first: filtered by role, status and part of the email, a page at a time. `byRole` counts the
  * accounts each role tab would show under the other filters, and `total` the ones matching all of them.
  */
-export async function listAccounts(q: AccountListQuery, deps: AdminDirectoryDeps) {
+export async function listAccounts(q: AccountListQuery, deps: AdminDirectoryDeps): Promise<AdminPage<'accounts'> & { byRole: Record<string, number>; total: number }> {
   const { limit, offset } = pageOf(q);
   const role = oneOf(q.role, ROLES);
   const status = oneOf(q.status, STATUSES);
@@ -91,7 +90,7 @@ export async function listAccounts(q: AccountListQuery, deps: AdminDirectoryDeps
 }
 
 /** Every company, newest first, filtered by part of its name, with its owner and how many members and workers it has. */
-export async function listCompanies(q: { q?: string; limit?: unknown; offset?: unknown }, deps: AdminDirectoryDeps) {
+export async function listCompanies(q: { q?: string; limit?: unknown; offset?: unknown }, deps: AdminDirectoryDeps): Promise<AdminPage<'companies'> & { total: number }> {
   const { limit, offset } = pageOf(q);
   const name = typeof q.q === 'string' && q.q.trim() ? `%${escapeLike(q.q.trim())}%` : null;
   const w = where([name ? ['e.company_name ILIKE ?', name] : null]);
@@ -110,7 +109,7 @@ export async function listCompanies(q: { q?: string; limit?: unknown; offset?: u
 }
 
 /** One account whole: profile, status, company ties, where it has passkeys, pending invites. Null when unknown. */
-export async function accountDetail(userId: string, deps: AdminDirectoryDeps) {
+export async function accountDetail(userId: string, deps: AdminDirectoryDeps): Promise<{ user: Row; memberships: Row[]; employers: Row[]; passkeys: Row[]; invites: Row[] } | null> {
   const user = (await deps.query(
     `SELECT id, email, role, status, first_name, last_name, phone, country, preferred_currency,
             stellar_public_key, recovered_at, created_at, updated_at
@@ -151,7 +150,7 @@ export async function accountDetail(userId: string, deps: AdminDirectoryDeps) {
 }
 
 /** One company whole: owner, members with their roles, workers, pending invites. Null when unknown. */
-export async function companyDetail(companyId: string, deps: AdminDirectoryDeps) {
+export async function companyDetail(companyId: string, deps: AdminDirectoryDeps): Promise<{ company: Row; members: Row[]; workers: Row[]; invites: Row[] } | null> {
   const company = (await deps.query(
     `SELECT e.id, e.company_name, e.company_registration, e.country, e.created_at,
             owner.id AS owner_id, owner.email AS owner_email, owner.stellar_public_key AS wallet

@@ -4,10 +4,9 @@
  *
  * Columns are always named: never SELECT * here.
  */
-import { oneOf, pageOf, where } from '@funti3r/database';
+import { oneOf, pageOf, where, type AdminPage, type Row, type Rows } from '@funti3r/database';
 import { escapeLike, isUuid } from '@funti3r/shared-utils';
 
-interface Rows { rows: any[] }
 export interface AdminViewDeps {
   query: (sql: string, params?: unknown[]) => Promise<Rows>;
   /** An account's balances; an account not yet on chain has none. */
@@ -16,6 +15,26 @@ export interface AdminViewDeps {
   sponsor: () => Promise<{ publicKey: string; spendableXlm: number } | null>;
   /** The escrow contract's address, admin and whether USDC is allowed. */
   contract: () => Promise<{ address: string; admin: string; tokenAllowed: boolean }>;
+}
+
+/** An account's money in one place: its wallet, and the payments, escrows, cash-outs and payroll schedules around it. */
+export interface AccountMoney {
+  wallet: { address: string | null; balances: unknown[] };
+  payments: Row[];
+  escrows: Row[];
+  cashouts: Row[];
+  schedules: Row[];
+}
+
+/** What needs an operator's attention right now, and the state of the platform's own accounts. */
+export interface OpsOverview {
+  stuckPayments: Row[];
+  stuckCashouts: Row[];
+  pendingEscrowCreations: Row[];
+  failedPayouts24h: { total: number; byReason: Row[] };
+  /** The sponsor's state; `{ error }` when it could not be read, so one failing lookup does not blank the page. */
+  sponsor: Awaited<ReturnType<AdminViewDeps['sponsor']>> | { error: string };
+  contract: Awaited<ReturnType<AdminViewDeps['contract']>> | { error: string };
 }
 
 const TX_HASH = /^[0-9a-f]{64}$/i;
@@ -35,7 +54,7 @@ const PAYMENT_COLUMNS = `p.id, p.enterprise_id, e.email AS enterprise_email, p.w
  * Payments platform-wide, newest first. `q` finds a payment by its id or transaction hash, or everything to or from one
  * account by its id; `batchId` narrows to one payout batch.
  */
-export async function listPayments(q: ListQuery & { batchId?: string }, deps: AdminViewDeps) {
+export async function listPayments(q: ListQuery & { batchId?: string }, deps: AdminViewDeps): Promise<AdminPage<'payments'>> {
   const { limit, offset } = pageOf(q);
   const term = q.q?.trim() ?? '';
   const status = oneOf(q.status, PAYMENT_STATUSES);
@@ -60,7 +79,7 @@ const ESCROW_COLUMNS = `x.id, x.onchain_escrow_id, x.enterprise_id, e.email AS e
   (SELECT COUNT(*) FROM escrow_milestones m WHERE m.escrow_id = x.id)::int AS milestones`;
 
 /** Escrows platform-wide, newest first; `frozen=true` narrows to the compliance-held ones. */
-export async function listEscrows(q: ListQuery & { frozen?: string }, deps: AdminViewDeps) {
+export async function listEscrows(q: ListQuery & { frozen?: string }, deps: AdminViewDeps): Promise<AdminPage<'escrows'>> {
   const { limit, offset } = pageOf(q);
   const status = oneOf(q.status, ESCROW_STATUSES);
   const w = where([
@@ -82,7 +101,7 @@ const CASHOUT_COLUMNS = `c.id, c.worker_id, u.email AS worker_email, c.status, c
   c.created_at, c.completed_at`;
 
 /** MoneyGram cash-outs platform-wide, newest first. */
-export async function listCashouts(q: ListQuery, deps: AdminViewDeps) {
+export async function listCashouts(q: ListQuery, deps: AdminViewDeps): Promise<AdminPage<'cashouts'>> {
   const { limit, offset } = pageOf(q);
   const status = oneOf(q.status, CASHOUT_STATUSES);
   const w = where([
@@ -101,7 +120,7 @@ export async function listCashouts(q: ListQuery, deps: AdminViewDeps) {
  * One account's money, whether it pays (an employer) or is paid (a worker): its wallet and balances, recent payments
  * with their failure reasons, escrows, cash-outs and payroll schedules. Null for an unknown account.
  */
-export async function accountMoney(userId: string, deps: AdminViewDeps) {
+export async function accountMoney(userId: string, deps: AdminViewDeps): Promise<AccountMoney | null> {
   const user = (await deps.query('SELECT id, role, stellar_public_key FROM users WHERE id = $1', [userId])).rows[0];
   if (!user) return null;
   const [balances, payments, escrows, cashouts, schedules] = await Promise.all([
@@ -140,7 +159,7 @@ export async function accountMoney(userId: string, deps: AdminViewDeps) {
  * on the way): a 'partial' batch is the one to look at.
  * `q` narrows to one employer by account id.
  */
-export async function listBatches(q: ListQuery, deps: AdminViewDeps) {
+export async function listBatches(q: ListQuery, deps: AdminViewDeps): Promise<AdminPage<'batches'>> {
   const { limit, offset } = pageOf(q);
   const status = oneOf(q.status, BATCH_STATUSES);
   const w = where([
@@ -162,7 +181,7 @@ export async function listBatches(q: ListQuery, deps: AdminViewDeps) {
 }
 
 /** Recurring payroll schedules platform-wide, soonest next run first, with how many people each pays and how much. */
-export async function listSchedules(q: ListQuery, deps: AdminViewDeps) {
+export async function listSchedules(q: ListQuery, deps: AdminViewDeps): Promise<AdminPage<'schedules'>> {
   const { limit, offset } = pageOf(q);
   const status = oneOf(q.status, SCHEDULE_STATUSES);
   const w = where([
@@ -181,7 +200,7 @@ export async function listSchedules(q: ListQuery, deps: AdminViewDeps) {
 }
 
 /** One escrow with every milestone, its review state and the transaction behind each step. Null when unknown. */
-export async function escrowDetail(id: string, deps: AdminViewDeps) {
+export async function escrowDetail(id: string, deps: AdminViewDeps): Promise<{ escrow: Row; milestones: Row[] } | null> {
   const escrow = (await deps.query(
     `SELECT ${ESCROW_COLUMNS}, x.contract_address, x.updated_at
        FROM escrows x JOIN users e ON e.id = x.enterprise_id JOIN users w ON w.id = x.worker_id
@@ -199,7 +218,7 @@ export async function escrowDetail(id: string, deps: AdminViewDeps) {
 }
 
 /** One payroll schedule with who it pays and how much. Null when unknown. */
-export async function scheduleDetail(id: string, deps: AdminViewDeps) {
+export async function scheduleDetail(id: string, deps: AdminViewDeps): Promise<{ schedule: Row; items: Row[] } | null> {
   const schedule = (await deps.query(
     `SELECT s.id, s.enterprise_id, e.email AS enterprise_email, s.name, s.frequency, s.run_day, s.timezone, s.status,
             s.next_run_at, s.last_run_at, s.last_run_status, s.last_run_error, s.last_run_batch_id, s.created_at
@@ -231,7 +250,7 @@ async function settle<T>(read: () => Promise<T>): Promise<T | { error: string }>
  * the alerts use), escrow creations still waiting for the chain, payouts that failed in the last day and why, the
  * sponsor's balance, and the contract's admin and token allowlist.
  */
-export async function opsOverview(deps: AdminViewDeps) {
+export async function opsOverview(deps: AdminViewDeps): Promise<OpsOverview> {
   const [stuckPayments, stuckCashouts, pendingCreations, failedReasons, sponsor, contract] = await Promise.all([
     deps.query(
       `SELECT ${PAYMENT_COLUMNS}
@@ -262,7 +281,7 @@ export async function opsOverview(deps: AdminViewDeps) {
     stuckCashouts: stuckCashouts.rows,
     pendingEscrowCreations: pendingCreations.rows,
     failedPayouts24h: {
-      total: failedReasons.rows.reduce((n: number, r: { count: number }) => n + r.count, 0),
+      total: failedReasons.rows.reduce((n: number, r) => n + r.count, 0),
       byReason: failedReasons.rows,
     },
     sponsor,
@@ -277,7 +296,7 @@ export async function opsOverview(deps: AdminViewDeps) {
  */
 export async function listAudit(
   q: ListQuery & { entityType?: string; entityId?: string; actorId?: string; action?: string }, deps: AdminViewDeps,
-) {
+): Promise<AdminPage<'events'>> {
   const { limit, offset } = pageOf(q);
   const w = where([
     q.entityType ? ['a.entity_type = ?', q.entityType] : null,

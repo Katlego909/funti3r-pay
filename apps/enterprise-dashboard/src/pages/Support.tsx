@@ -28,7 +28,7 @@ const FAQS = [
   },
 ];
 
-function SectionLabel({ children }: { children: ReactNode }) {
+function SectionLabel({ children }: { children: ReactNode }): JSX.Element {
   return (
     <p style={{
       fontSize: '11px',
@@ -51,7 +51,7 @@ function Card({
   description: string;
   href: string;
   label: string;
-}) {
+}): JSX.Element {
   return (
     <div style={{
       background: '#fff',
@@ -112,7 +112,7 @@ function Card({
   );
 }
 
-export default function Support() {
+export default function Support(): JSX.Element {
   return (
     <div style={{ maxWidth: '820px', margin: '0 auto', padding: '40px 24px' }}>
       <Helmet>

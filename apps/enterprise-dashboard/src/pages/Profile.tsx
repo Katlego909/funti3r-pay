@@ -8,12 +8,12 @@ import {
 import WalletInfo from '../components/WalletInfo.js';
 import { StatusBadge } from '@funti3r/ui';
 
-export default function Profile() {
+export default function Profile(): JSX.Element | null {
   const user = useAuthStore((s) => s.user);
   const clearSession = useAuthStore((s) => s.clearSession);
   const navigate = useNavigate();
 
-  async function handleLogout() {
+  async function handleLogout(): Promise<void> {
     await logout();
     clearSession();
     navigate('/login');

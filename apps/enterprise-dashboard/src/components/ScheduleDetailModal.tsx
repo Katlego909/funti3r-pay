@@ -16,8 +16,8 @@ const LAST_RUN_LABELS: Record<string, string> = {
   failed: 'Failed',
 };
 
-const fmtDate = (s?: string | null) => (s ? new Date(s).toLocaleString() : '—');
-const fmtUsd = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const fmtDate = (s?: string | null): string => (s ? new Date(s).toLocaleString() : '—');
+const fmtUsd = (n: number): string => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function ScheduleDetailModal({
   schedule,
@@ -27,7 +27,7 @@ export default function ScheduleDetailModal({
   schedule: Schedule | null;
   workers: WorkerOption[];
   onClose: () => void;
-}) {
+}): JSX.Element | null {
   // Keep the last non-null schedule as local state so content stays put
   // during SlideOver's slide-out animation, after the parent has already
   // nulled the `schedule` prop that triggers the close.
@@ -38,7 +38,7 @@ export default function ScheduleDetailModal({
 
   if (!current) return null;
 
-  const workerEmail = (workerId: string) => workers.find((w) => w.id === workerId)?.email ?? workerId.slice(0, 8);
+  const workerEmail = (workerId: string): string => workers.find((w) => w.id === workerId)?.email ?? workerId.slice(0, 8);
   const total = current.items.reduce((s, i) => s + i.amountUsd, 0);
 
   return (

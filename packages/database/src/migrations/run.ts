@@ -9,7 +9,7 @@ import { runInitialMigrations } from './schema.js';
 
 const logger = createLogger('Migrations');
 
-async function main() {
+async function main(): Promise<void> {
   await initPostgres();
   const here = dirname(fileURLToPath(import.meta.url));
   await runInitialMigrations(join(here, '../../../../services/database/migrations'));

@@ -23,10 +23,18 @@ export async function forgetBalances(...publicKeys: Array<string | null | undefi
  * Every account whose balance a transaction can change: the source, each operation's source and destination, and,
  * for a fee-bump, the fee payer and the wrapped transaction's accounts.
  */
-export function accountsTouchedBy(tx: any): string[] {
+/** The parts of a Stellar transaction (or fee bump) that name accounts; a real `Transaction` and a test fake both fit. */
+interface TransactionAccounts {
+  source?: string;
+  feeSource?: string;
+  innerTransaction?: TransactionAccounts;
+  operations?: Array<{ source?: string; destination?: string }>;
+}
+
+export function accountsTouchedBy(tx: TransactionAccounts | undefined): string[] {
   const out = new Set<string>();
-  const add = (v: unknown) => { if (typeof v === 'string' && /^G[A-Z2-7]{55}$/.test(v)) out.add(v); };
-  const walk = (t: any) => {
+  const add = (v: unknown): void => { if (typeof v === 'string' && /^G[A-Z2-7]{55}$/.test(v)) out.add(v); };
+  const walk = (t: TransactionAccounts | undefined): void => {
     if (!t) return;
     if (t.innerTransaction) { add(t.feeSource); walk(t.innerTransaction); return; }
     add(t.source);

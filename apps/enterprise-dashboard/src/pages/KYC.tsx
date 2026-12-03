@@ -39,7 +39,7 @@ const FAQS = [
   },
 ];
 
-export default function KYCPage() {
+export default function KYCPage(): JSX.Element {
   const [showForm, setShowForm] = useState(false);
   const [hasSubmission, setHasSubmission] = useState(false);
 

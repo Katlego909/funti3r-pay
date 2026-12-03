@@ -111,7 +111,7 @@ export function errorHandler(logger: Logger) {
  * Logs a crash that escaped every handler, then exits so the container restarts from a clean state. Interrupted
  * payments are recovered by their idempotency keys and the batch watchdog; carrying on in an unknown state is not safe.
  */
-export function installProcessHandlers(logger: Logger) {
+export function installProcessHandlers(logger: Logger): void {
   const crash = (kind: string) => (err: unknown) => {
     logger.error(kind, { error: describeCause(err) });
     process.exit(1);
@@ -121,7 +121,7 @@ export function installProcessHandlers(logger: Logger) {
 }
 
 /** The logger turns an Error into name + message only; keep the stack for crashes. */
-function describeCause(err: unknown) {
+function describeCause(err: unknown): string | { name: string; message: string; stack: string | undefined } | undefined {
   if (err === undefined) return undefined;
   if (err instanceof Error) return { name: err.name, message: err.message, stack: err.stack };
   return String(err);

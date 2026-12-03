@@ -19,14 +19,14 @@ export interface ReasonAction {
  */
 export default function ReasonDialog({ action, onClose, onDone }: {
   action: ReasonAction | null; onClose: () => void; onDone: () => void;
-}) {
+}): JSX.Element {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => { setReason(''); setError(null); setBusy(false); }, [action]);
 
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent): Promise<void> {
     e.preventDefault();
     if (!action || !reason.trim()) return;
     setBusy(true);

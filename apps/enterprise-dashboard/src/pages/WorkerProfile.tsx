@@ -4,12 +4,12 @@ import { Helmet } from 'react-helmet-async';
 import { HiOutlineArrowRightOnRectangle, HiOutlineCheckCircle } from 'react-icons/hi2';
 import WalletInfo from '../components/WalletInfo.js';
 
-export default function WorkerProfile() {
+export default function WorkerProfile(): JSX.Element {
   const user = useAuthStore((s) => s.user);
   const clearSession = useAuthStore((s) => s.clearSession);
   const navigate = useNavigate();
 
-  async function handleLogout() {
+  async function handleLogout(): Promise<void> {
     await logout();
     clearSession();
     navigate('/login');

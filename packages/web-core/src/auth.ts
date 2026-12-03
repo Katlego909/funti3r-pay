@@ -22,14 +22,17 @@ function keep<T extends SignedIn>(data: T): T {
   return data;
 }
 
+/** A new account's session, plus whether the invites it arrived with were linked. */
+export type RegistrationResult = SignedIn & { inviteLinked?: boolean; companyInviteLinked?: boolean; companyInviteError?: string };
+
 /**
  * Creates the account's passkey and signs in. inviteToken / companyInviteToken (if present) are linked server-side in
  * the same request (registerFinishHandler), so a dropped connection cannot leave an invite half accepted.
  */
-export async function registerPasskey(email: string, role = 'enterprise', inviteToken?: string, companyInviteToken?: string) {
+export async function registerPasskey(email: string, role = 'enterprise', inviteToken?: string, companyInviteToken?: string): Promise<RegistrationResult> {
   const { data: options } = await api.post(`${base}/register/start`, { email, role, origin: window.location.origin });
   const credential = await startRegistration({ optionsJSON: options });
-  const { data } = await api.post<SignedIn & { inviteLinked?: boolean; companyInviteLinked?: boolean; companyInviteError?: string }>(
+  const { data } = await api.post<RegistrationResult>(
     `${base}/register/finish`,
     { email, credential, origin: window.location.origin, inviteToken, companyInviteToken },
   );
@@ -37,7 +40,7 @@ export async function registerPasskey(email: string, role = 'enterprise', invite
 }
 
 /** Signs in with the passkey this browser holds for this site. */
-export async function loginPasskey(email: string) {
+export async function loginPasskey(email: string): Promise<SignedIn> {
   const { data: options } = await api.post(`${base}/login/start`, { email, origin: window.location.origin });
   const credential = await startAuthentication({ optionsJSON: options });
   const { data } = await api.post<SignedIn>(`${base}/login/finish`, { email, credential, origin: window.location.origin });
@@ -45,7 +48,7 @@ export async function loginPasskey(email: string) {
 }
 
 /** DEV ONLY: sign in by email without a passkey (the backend refuses it in production). */
-export async function devLogin(email: string) {
+export async function devLogin(email: string): Promise<SignedIn> {
   const { data } = await api.post<SignedIn>(`${base}/dev-login`, { email });
   return keep(data);
 }
@@ -65,7 +68,7 @@ export async function verifyRecoveryToken(token: string): Promise<RecoverySessio
 }
 
 /** Signs out: ends the server session when it can, and always forgets the local one. */
-export async function logout() {
+export async function logout(): Promise<void> {
   try {
     await api.post(`${base}/logout`, {});
   } catch {

@@ -18,7 +18,7 @@ interface SlideOverProps {
  * guard (rapid re-open shouldn't let a stale timeout self-close the new
  * panel) only has to be correct in one place.
  */
-export default function SlideOver({ openKey, title, onClose, width = 460, children }: SlideOverProps) {
+export default function SlideOver({ openKey, title, onClose, width = 460, children }: SlideOverProps): JSX.Element | null {
   // mounted = in the DOM (kept during slide-out); visible = slid into view.
   const [mounted, setMounted] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -48,7 +48,7 @@ export default function SlideOver({ openKey, title, onClose, width = 460, childr
   // Close on Escape.
   useEffect(() => {
     if (!mounted) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') handleClose(); };
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') handleClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [mounted, handleClose]);
@@ -90,7 +90,7 @@ export default function SlideOver({ openKey, title, onClose, width = 460, childr
 }
 
 /** Label/value row used throughout the detail slide-overs. */
-export function Row({ label, children }: { label: string; children: ReactNode }) {
+export function Row({ label, children }: { label: string; children: ReactNode }): JSX.Element {
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '16px', padding: '10px 0', borderBottom: '1px solid #f1f5f9' }}>
       <span style={{ color: '#6b7280', fontSize: '0.82rem' }}>{label}</span>
@@ -100,6 +100,6 @@ export function Row({ label, children }: { label: string; children: ReactNode })
 }
 
 /** Uppercase section divider used throughout the detail slide-overs. */
-export function SectionTitle({ children }: { children: ReactNode }) {
+export function SectionTitle({ children }: { children: ReactNode }): JSX.Element {
   return <h4 style={{ margin: '20px 0 6px', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.5px', color: '#6b7280' }}>{children}</h4>;
 }

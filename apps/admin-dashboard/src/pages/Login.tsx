@@ -3,12 +3,12 @@ import { toast } from 'sonner';
 import { apiErrorMessage, devLogin, loginPasskey, useAuthStore } from '@funti3r/web-core';
 
 /** Sign in with a passkey (or, in development, by email). Admin accounts are granted by a developer, never registered. */
-export default function Login() {
+export default function Login(): JSX.Element {
   const setSession = useAuthStore((s) => s.setSession);
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
 
-  async function withPasskey(e: FormEvent) {
+  async function withPasskey(e: FormEvent): Promise<void> {
     e.preventDefault();
     setLoading(true);
     try {
@@ -21,7 +21,7 @@ export default function Login() {
     }
   }
 
-  async function withoutPasskey() {
+  async function withoutPasskey(): Promise<void> {
     setLoading(true);
     try {
       await devLogin(email);

@@ -7,7 +7,7 @@ import { money, when } from '../format';
 import { useLoad } from '@funti3r/web-core';
 
 /** One company whole: owner and wallet, members and their roles, workers, invites, and the money it has sent. */
-export default function CompanyPage() {
+export default function CompanyPage(): JSX.Element {
   const drawers = useDrawers();
   const { id = '' } = useParams();
   const company = useLoad(() => admin.company(id), [id]);

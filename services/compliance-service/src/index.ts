@@ -20,10 +20,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * one is over a day old, then daily. SANCTIONS_REFRESH=false turns it off (offline dev, tests).
  * A failed download is logged and the list in use stays as it was.
  */
-function scheduleSanctionsRefresh(sanctions: Awaited<ReturnType<typeof createSanctionsService>>) {
+function scheduleSanctionsRefresh(sanctions: Awaited<ReturnType<typeof createSanctionsService>>): void {
   if (process.env.SANCTIONS_REFRESH === 'false') return;
   // One instance refreshes per tick; the others skip it.
-  const run = () => tryWithAdvisoryLock('job:sanctionsRefresh', () => sanctions.refresh())
+  const run = (): Promise<unknown> => tryWithAdvisoryLock('job:sanctionsRefresh', () => sanctions.refresh())
     .catch((err) => logger.error('Scheduled sanctions refresh failed', { error: String(err) }));
   sanctions.status()
     .then((meta) => {
@@ -34,7 +34,7 @@ function scheduleSanctionsRefresh(sanctions: Awaited<ReturnType<typeof createSan
   setInterval(run, DAY_MS).unref();
 }
 
-async function start() {
+async function start(): Promise<void> {
   try {
     await initPostgres();
     logger.info('PostgreSQL connected');

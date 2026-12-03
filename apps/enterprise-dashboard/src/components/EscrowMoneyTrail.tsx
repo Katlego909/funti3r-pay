@@ -7,7 +7,7 @@ import { useDisplayCurrency } from '../hooks/useDisplayCurrency.js';
  * worker's wallet, or refunded. What the worker later cashes out of the wallet is a
  * wallet-level cash-out, listed on the Wallet page. Amounts are in the viewer's display currency.
  */
-export default function EscrowMoneyTrail({ escrow, viewer }: { escrow: Escrow; viewer: 'worker' | 'employer' }) {
+export default function EscrowMoneyTrail({ escrow, viewer }: { escrow: Escrow; viewer: 'worker' | 'employer' }): JSX.Element {
   const dc = useDisplayCurrency();
   const you = viewer === 'worker';
 

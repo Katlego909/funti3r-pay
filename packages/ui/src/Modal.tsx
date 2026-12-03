@@ -12,10 +12,10 @@ interface ModalProps {
 }
 
 /** Shared overlay + card shell: click-outside and Escape both close. */
-export default function Modal({ open, onClose, title, closeButton = false, maxWidth, children }: ModalProps) {
+export default function Modal({ open, onClose, title, closeButton = false, maxWidth, children }: ModalProps): JSX.Element | null {
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);

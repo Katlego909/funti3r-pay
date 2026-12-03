@@ -16,18 +16,18 @@ interface Props {
 }
 
 /** Worker hands a milestone in for review: a note and/or links to the work. */
-export default function SubmitWorkModal({ target, onClose, onDone }: Props) {
+export default function SubmitWorkModal({ target, onClose, onDone }: Props): JSX.Element {
   const [note, setNote] = useState('');
   const [links, setLinks] = useState('');
   const [busy, setBusy] = useState(false);
 
-  function close() {
+  function close(): void {
     setNote('');
     setLinks('');
     onClose();
   }
 
-  async function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent): Promise<void> {
     e.preventDefault();
     if (!target) return;
     setBusy(true);
@@ -39,7 +39,7 @@ export default function SubmitWorkModal({ target, onClose, onDone }: Props) {
       toast.success('Submitted — your employer has been notified');
       close();
       onDone();
-    } catch (err: any) {
+    } catch (err) {
       toast.error(apiErrorMessage(err, 'Failed to submit work'));
     } finally {
       setBusy(false);

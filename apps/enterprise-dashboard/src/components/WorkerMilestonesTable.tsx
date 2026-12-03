@@ -57,7 +57,7 @@ function lastRejection(e: Escrow, idx: number): string | undefined {
  */
 export default function WorkerMilestonesTable({
   escrows, busyKey, onClaim, onSubmitWork, onOpen,
-}: Props) {
+}: Props): JSX.Element {
   const dc = useDisplayCurrency();
   const [tab, setTab] = useState<MilestoneTab>('active');
   const all = buildMilestoneRows(escrows);

@@ -32,7 +32,7 @@ const DRAWER: Record<Tab, DrawerKind> = { payments: 'payment', escrows: 'escrow'
  * actions are compliance holds on an escrow (freeze, unfreeze, return a frozen escrow to the employer) and bringing the
  * database in line with the contract. An admin never sends, retries or claims anyone's money.
  */
-export default function Money() {
+export default function Money(): JSX.Element {
   const params = useListParams();
   const tab = (params.get('tab') as Tab) || 'payments';
   const status = params.get('status');
@@ -56,7 +56,7 @@ export default function Money() {
    * failed its checks before anything was sent has no payment row; the batch keeps it and why (`unsent`). Batches from
    * before that was kept can only say how many.
    */
-  const batchOutcome = (b: Row) => {
+  const batchOutcome = (b: Row): string => {
     const unsent: Row[] = Array.isArray(b.unsent) ? b.unsent : [];
     const recorded = b.completed + b.awaiting_claim + b.failed + b.in_flight;
     const notSent = Math.max(b.payment_count - recorded, unsent.length);
@@ -171,7 +171,7 @@ export default function Money() {
 }
 
 /** The items of one batch that never became a payment, with why: they are not in the payments list below. */
-function BatchUnsent({ batchId }: { batchId: string }) {
+function BatchUnsent({ batchId }: { batchId: string }): JSX.Element | null {
   const batch = useLoad(async () => (await admin.batches({ q: batchId, limit: 1 })).batches[0] ?? null, [batchId]);
   const unsent: Row[] = Array.isArray(batch.data?.unsent) ? batch.data!.unsent : [];
   if (!unsent.length) return null;
@@ -188,12 +188,12 @@ function BatchUnsent({ batchId }: { batchId: string }) {
 }
 
 /** Compares every active escrow with the contract: a dry run shows the drift, then the admin chooses to repair it. */
-function Reconcile({ onRepaired }: { onRepaired: () => void }) {
+function Reconcile({ onRepaired }: { onRepaired: () => void }): JSX.Element {
   const [report, setReport] = useState<Awaited<ReturnType<typeof admin.reconcile>> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function run(repair: boolean) {
+  async function run(repair: boolean): Promise<void> {
     setBusy(true);
     setError(null);
     try {

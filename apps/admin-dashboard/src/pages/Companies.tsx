@@ -10,7 +10,7 @@ import { useLoad } from '@funti3r/web-core';
 const PAGE = 50;
 
 /** Every company on the platform, newest first, with its owner and size. A row opens the company. */
-export default function Companies() {
+export default function Companies(): JSX.Element {
   const drawers = useDrawers();
   const list = useListParams();
   const q = list.get('q');

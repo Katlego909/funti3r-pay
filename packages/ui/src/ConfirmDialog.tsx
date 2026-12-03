@@ -20,7 +20,7 @@ export default function ConfirmDialog({
   danger = false,
   onConfirm,
   onCancel,
-}: ConfirmDialogProps) {
+}: ConfirmDialogProps): JSX.Element {
   return (
     <Modal open={open} onClose={onCancel} title={title} maxWidth="400px">
       <p style={{ color: '#6b7280', fontSize: '0.9rem', marginTop: '-1rem', marginBottom: '1.5rem' }}>{message}</p>

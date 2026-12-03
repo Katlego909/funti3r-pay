@@ -191,7 +191,7 @@ const sections = [
   },
 ];
 
-export default function Privacy() {
+export default function Privacy(): JSX.Element {
   return (
     <>
       <Helmet>

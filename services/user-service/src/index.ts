@@ -7,7 +7,7 @@ import app from './app.js';
 const logger = createLogger('UserService');
 installProcessHandlers(logger);
 
-async function start() {
+async function start(): Promise<void> {
   try {
     await initPostgres();
     logger.info('PostgreSQL connected');

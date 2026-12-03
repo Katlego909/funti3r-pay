@@ -12,7 +12,7 @@ function loginErrorMessage(err: unknown): string {
   return "Couldn't sign in with a passkey on this device. Check the email, or use “Get a sign-in link” if this is a new device.";
 }
 
-export default function Login() {
+export default function Login(): JSX.Element {
   const navigate = useNavigate();
   // Set by RedirectToLogin when a signed-out visitor opened an app page; send them back there after sign-in.
   const returnTo = (useLocation().state as { from?: { pathname?: string } } | null)?.from?.pathname ?? '/';
@@ -20,7 +20,7 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
 
-  async function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent): Promise<void> {
     e.preventDefault();
     setLoading(true);
     try {
@@ -34,12 +34,12 @@ export default function Login() {
     }
   }
 
-  async function handleDevLogin() {
+  async function handleDevLogin(): Promise<void> {
     setLoading(true);
     try {
       await devLogin(email);
       navigate(returnTo);
-    } catch (err: any) {
+    } catch (err) {
       toast.error(apiErrorMessage(err, 'Dev login failed'));
     } finally {
       setLoading(false);

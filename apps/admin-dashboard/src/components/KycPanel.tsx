@@ -9,7 +9,7 @@ import { useLoad, type Loaded } from '@funti3r/web-core';
 const SECTIONS: [string, string][] = [
   ['identity', 'Identity'], ['governmentId', 'Government ID'], ['address', 'Address'], ['taxInfo', 'Tax'], ['bankAccount', 'Bank'],
 ];
-const label = (key: string) => key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
+const label = (key: string): string => key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
 
 /**
  * Someone's KYC as an admin sees it: identifying numbers masked by default. Revealing the full record takes a reason
@@ -18,7 +18,7 @@ const label = (key: string) => key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) 
  */
 export default function KycPanel({ userId, state, onChanged }: {
   userId: string; state: Loaded<Row | null>; onChanged: () => void;
-}) {
+}): JSX.Element {
   const record = state.data;
   const [revealed, setRevealed] = useState<Row | null>(null);
   const [action, setAction] = useState<ReasonAction | null>(null);

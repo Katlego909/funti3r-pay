@@ -23,15 +23,15 @@ export const RAIL_LABELS: Record<string, string> = {
 const RAIL_COLORS: Record<string, string> = { stellar: '#6366f1', anchor: '#06b6d4', escrow: '#16a34a' };
 
 /** A payment's value in the viewer's display currency (0 when it can't be priced). */
-const valueOf = (p: Payment, dc: DisplayCurrency) => dc.convert(Number(p.amount), p.currency) ?? 0;
+const valueOf = (p: Payment, dc: DisplayCurrency): number => dc.convert(Number(p.amount), p.currency) ?? 0;
 
 function localKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+const round2 = (n: number): number => Math.round(n * 100) / 100;
 
-function dailyVolume(payments: Payment[], dc: DisplayCurrency, days = 14) {
+function dailyVolume(payments: Payment[], dc: DisplayCurrency, days = 14): { date: string; value: number }[] {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const buckets: Record<string, number> = {};
   const order: string[] = [];
@@ -52,7 +52,7 @@ function dailyVolume(payments: Payment[], dc: DisplayCurrency, days = 14) {
   }));
 }
 
-function monthlyVolume(payments: Payment[], dc: DisplayCurrency, months = 6) {
+function monthlyVolume(payments: Payment[], dc: DisplayCurrency, months = 6): { value: number; month: string }[] {
   const today = new Date();
   const result: { month: string; value: number }[] = [];
   for (let i = months - 1; i >= 0; i--) {
@@ -68,7 +68,7 @@ function monthlyVolume(payments: Payment[], dc: DisplayCurrency, months = 6) {
   return result.map((r) => ({ ...r, value: round2(r.value) }));
 }
 
-function topWorkersByVolume(payments: Payment[], dc: DisplayCurrency, limit = 7) {
+function topWorkersByVolume(payments: Payment[], dc: DisplayCurrency, limit = 7): { value: number; name: string }[] {
   const totals: Record<string, { name: string; value: number }> = {};
   for (const p of payments) {
     if (p.status !== 'completed') continue;
@@ -84,7 +84,7 @@ function topWorkersByVolume(payments: Payment[], dc: DisplayCurrency, limit = 7)
 }
 
 /** Completed volume per rail (direct / bank-cash / escrow), in the display currency. */
-function volumeByRail(payments: Payment[], dc: DisplayCurrency) {
+function volumeByRail(payments: Payment[], dc: DisplayCurrency): { key: string; name: string; value: number }[] {
   const totals: Record<string, number> = {};
   for (const p of payments) {
     if (p.status !== 'completed') continue;
@@ -102,7 +102,7 @@ export default function InsightsCharts({
   dc: DisplayCurrency;
   byStatus?: Record<string, number>;
   isWorker?: boolean;
-}) {
+}): JSX.Element {
   const series = dailyVolume(payments, dc);
   const monthly = monthlyVolume(payments, dc);
   const hasVolume = series.some((d) => d.value > 0);
@@ -119,7 +119,7 @@ export default function InsightsCharts({
   const emptyText = isWorker
     ? 'No payments received in the last 14 days.'
     : 'No completed payouts in the last 14 days.';
-  const axis = (v: number) => dc.formatValue(Number(v)).replace(/\.00$/, '');
+  const axis = (v: number): string => dc.formatValue(Number(v)).replace(/\.00$/, '');
 
   const statusPie = (
     <section className="section">

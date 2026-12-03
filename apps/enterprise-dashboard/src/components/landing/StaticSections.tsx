@@ -24,7 +24,7 @@ const TRUST_STATS = [
 ];
 
 /** Stats band — settlement speed, fees, on-chain verifiability. */
-export function TrustStats() {
+export function TrustStats(): JSX.Element {
   return (
     <section className="trust">
       <div className="trust-content">
@@ -93,7 +93,7 @@ const FEATURES = [
 ];
 
 /** Features grid. */
-export function FeaturesSection() {
+export function FeaturesSection(): JSX.Element {
   return (
     <section className="features" id="features">
       <div className="section-header">
@@ -135,7 +135,7 @@ const USE_CASES = [
 ];
 
 /** Use-case photo cards. */
-export function UseCasesSection() {
+export function UseCasesSection(): JSX.Element {
   return (
     <section className="use-cases">
       <div className="section-header">
@@ -182,7 +182,7 @@ const SECURITY_BADGES = [
 ];
 
 /** Security & compliance badge row. */
-export function SecuritySection() {
+export function SecuritySection(): JSX.Element {
   return (
     <section className="security">
       <div className="section-header">
@@ -203,7 +203,7 @@ export function SecuritySection() {
 }
 
 /** Page footer — keeps id="landing-footer" as the scroll target for other pages. */
-export function LandingFooter() {
+export function LandingFooter(): JSX.Element {
   return (
     <footer className="landing-footer" id="landing-footer">
       <div className="footer-content">

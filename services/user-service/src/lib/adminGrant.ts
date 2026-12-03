@@ -5,10 +5,9 @@
  * The change applies to the person's sessions at their next token refresh (within 15 minutes): every session is minted
  * from the database role (issueSession in index.ts).
  */
-import type { AuditEntry } from '@funti3r/database';
+import type { AuditEntry, Rows } from '@funti3r/database';
 import { SELF_REGISTER_ROLES, type SelfRegisterRole } from './authPolicy.js';
 
-interface Rows { rows: any[] }
 export interface AdminGrantDeps {
   query: (sql: string, params?: unknown[]) => Promise<Rows>;
   audit: (entry: AuditEntry) => Promise<void>;
@@ -23,7 +22,8 @@ export type GrantResult =
 async function findUser(email: string, deps: AdminGrantDeps): Promise<{ id: string; role: string; status: string }> {
   const r = await deps.query('SELECT id, role, status FROM users WHERE LOWER(email) = LOWER($1)', [email]);
   if (!r.rows.length) throw new Error(`No account with the email ${email}`);
-  return r.rows[0];
+  const { id, role, status } = r.rows[0];
+  return { id, role, status };
 }
 
 async function setRole(

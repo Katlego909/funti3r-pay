@@ -65,7 +65,7 @@ async function workerPublicKey(workerId: string): Promise<string | undefined> {
   return r.rows[0]?.stellar_public_key;
 }
 
-const notifyEscrow = (userId: string, type: string, title: string, body: string, escrowId: string) =>
+const notifyEscrow = (userId: string, type: string, title: string, body: string, escrowId: string): Promise<void> =>
   notify({ userId, type, title, body, entityType: 'escrow', entityId: escrowId });
 
 // ── Milestone review trail ────────────────────────────────────────────────────
@@ -102,7 +102,7 @@ export function parseSubmission(body: unknown): { note: string; links: string[] 
 async function recordReviewEvent(
   escrowId: string, idx: number, kind: 'submitted' | 'approved' | 'rejected',
   actorId: string | undefined, actorRole: 'worker' | 'enterprise', note: string | null, links: string[] = [],
-) {
+): Promise<void> {
   try {
     await query(
       `INSERT INTO escrow_milestone_events (escrow_id, idx, kind, actor_id, actor_role, note, links)
@@ -114,7 +114,7 @@ async function recordReviewEvent(
   }
 }
 
-async function listReviewEvents(escrowIds: string[]) {
+async function listReviewEvents(escrowIds: string[]): Promise<Record<string, unknown[]>> {
   if (escrowIds.length === 0) return {} as Record<string, unknown[]>;
   const rows = await query(
     `SELECT escrow_id, idx, kind, actor_role, note, links, created_at
@@ -130,7 +130,7 @@ async function listReviewEvents(escrowIds: string[]) {
   return byEscrow;
 }
 
-async function listMilestones(escrowIds: string[]) {
+async function listMilestones(escrowIds: string[]): Promise<Record<string, unknown[]>> {
   if (escrowIds.length === 0) return {} as Record<string, unknown[]>;
   const rows = await query(
     `SELECT escrow_id, idx, description, amount, status, approved_at, claimed_at, claim_tx_hash,

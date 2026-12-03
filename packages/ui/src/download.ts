@@ -1,5 +1,5 @@
 /** Hands the browser a file to save. */
-function downloadBlob(blob: Blob, filename: string) {
+function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -17,11 +17,11 @@ function escapeCell(v: unknown): string {
     : s;
 }
 
-export function exportJSON(value: unknown, filename: string) {
+export function exportJSON(value: unknown, filename: string): void {
   downloadBlob(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }), filename);
 }
 
-export function exportCSV(headers: string[], rows: unknown[][], filename: string) {
+export function exportCSV(headers: string[], rows: unknown[][], filename: string): void {
   const lines = [headers, ...rows].map((r) => r.map(escapeCell).join(',')).join('\r\n');
   downloadBlob(new Blob([lines], { type: 'text/csv;charset=utf-8;' }), filename);
 }

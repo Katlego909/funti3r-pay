@@ -58,7 +58,7 @@ export function moneygramSandbox(): boolean {
   }
 }
 
-const http = () => ({ headers: { 'x-api-key': secretKey() }, timeout: 20000 });
+const http = (): { headers: { 'x-api-key': string }; timeout: number } => ({ headers: { 'x-api-key': secretKey() }, timeout: 20000 });
 
 // ── Sessions ──────────────────────────────────────────────────────────────────
 
@@ -108,11 +108,20 @@ export interface RampsTransaction {
 
 const str = (v: unknown): string | null => (typeof v === 'string' || typeof v === 'number' ? String(v) : null);
 
+/** A transaction as MoneyGram's API sends it: every field is untrusted until `parseTransaction` has checked it. */
+interface RawTransaction {
+  transactionId?: unknown; mgiTransactionId?: unknown; customerIdentifier?: unknown; transactionType?: unknown;
+  status?: unknown; depositAddress?: unknown; depositMemo?: unknown; depositExpiresAt?: unknown; sendAmount?: unknown;
+  sendAsset?: unknown; sendChain?: unknown; sourceWalletAddress?: unknown; referenceNumber?: unknown;
+  receiveAmount?: unknown; receiveCurrency?: unknown; destinationCountry?: unknown; createdAt?: unknown; updatedAt?: unknown;
+  quote?: { fees?: { total?: { value?: unknown; currency?: unknown } } };
+}
+
 /**
  * Allowlist-copy of the fields we use. Deliberately never reads `kycData` or any
  * other personal data MoneyGram includes in the record.
  */
-export function parseTransaction(raw: Record<string, any> | null | undefined): RampsTransaction | null {
+export function parseTransaction(raw: RawTransaction | null | undefined): RampsTransaction | null {
   if (!raw || typeof raw !== 'object' || !raw.transactionId || !raw.status) return null;
   return {
     id: String(raw.transactionId),
@@ -142,7 +151,7 @@ export function parseTransaction(raw: Record<string, any> | null | undefined): R
 export async function listTransactions(): Promise<RampsTransaction[]> {
   const { data } = await axios.get(`${apiBase()}/transactions`, http());
   const rows: unknown[] = Array.isArray(data?.transactions) ? data.transactions : [];
-  return rows.map((r) => parseTransaction(r as Record<string, any>)).filter((t): t is RampsTransaction => t !== null);
+  return rows.map((r) => parseTransaction(r as RawTransaction)).filter((t): t is RampsTransaction => t !== null);
 }
 
 export async function getTransaction(id: string): Promise<RampsTransaction | undefined> {

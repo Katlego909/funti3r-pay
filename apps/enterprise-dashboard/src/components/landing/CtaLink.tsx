@@ -15,7 +15,7 @@ export function CtaLink({
   className?: string;
   onClick?: () => void;
   children: ReactNode;
-}) {
+}): JSX.Element {
   if (MARKETING_ONLY) {
     return (
       <a href="#waitlist" className={className} onClick={onClick}>

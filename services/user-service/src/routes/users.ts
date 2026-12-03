@@ -72,7 +72,7 @@ router.get('/users', async (req, res) => {
                       u.created_at
                  FROM enterprise_workers ew JOIN users u ON u.id = ew.worker_id
                 WHERE ew.enterprise_id = $1 AND ew.status = 'active'`;
-  const params: any[] = [enterpriseId];
+  const params: unknown[] = [enterpriseId];
 
   if (search) {
     sql += ` AND (u.email ILIKE $${params.length + 1} OR u.first_name ILIKE $${params.length + 1} OR u.last_name ILIKE $${params.length + 1})`;
@@ -134,10 +134,10 @@ router.get('/users/:id', async (req, res) => {
  * currency they are paid in. Body: { currency }.
  */
 const ALLOWED_PAYOUT_CURRENCIES = ['USDC', 'NGN', 'KES', 'GHS', 'ZAR', 'UGX'];
-const setPreferredCurrencyHandler = async (req: express.Request, res: express.Response) => {
+const setPreferredCurrencyHandler = async (req: express.Request, res: express.Response): Promise<express.Response | undefined> => {
   const userId = req.headers['x-user-id'] as string | undefined;
   if (!userId) return res.status(401).json({ error: 'Not authenticated' });
-  const currency = String((req.body as any)?.currency || '').toUpperCase();
+  const currency = String((req.body as { currency?: unknown } | undefined)?.currency || '').toUpperCase();
   if (!ALLOWED_PAYOUT_CURRENCIES.includes(currency)) {
     return res.status(400).json({ error: `Unsupported currency. Allowed: ${ALLOWED_PAYOUT_CURRENCIES.join(', ')}` });
   }
@@ -158,7 +158,7 @@ router.put('/api/users/me/preferred-currency', setPreferredCurrencyHandler);
  * incorporation — distinct from the account holder's personal `country`).
  * Any role: updates first_name, last_name, phone, country in users.
  */
-const patchMeHandler = async (req: express.Request, res: express.Response) => {
+const patchMeHandler = async (req: express.Request, res: express.Response): Promise<express.Response | undefined> => {
   const userId = req.headers['x-user-id'] as string | undefined;
   if (!userId) return res.status(401).json({ error: 'Not authenticated' });
 

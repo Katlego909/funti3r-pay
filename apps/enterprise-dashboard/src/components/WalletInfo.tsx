@@ -3,22 +3,15 @@ import { HiOutlineArrowTopRightOnSquare } from 'react-icons/hi2';
 import { useAuthStore, api } from '@funti3r/web-core';
 import { CopyButton, StatusBadge } from '@funti3r/ui';
 import { useDisplayCurrency } from '../hooks/useDisplayCurrency.js';
+import type { WalletResponse } from '../api/wallets.js';
 import './WalletInfo.css';
 import { EXPLORER, IS_MAINNET } from '@funti3r/ui';
 
-interface WalletData {
-  userId: string;
-  walletType: string;
-  address?: string;
-  balances?: Array<{
-    balance: string;
-    asset_type: string;
-    asset_code?: string;
-  }>;
+interface WalletData extends WalletResponse {
   status?: string;
 }
 
-export default function WalletInfo() {
+export default function WalletInfo(): JSX.Element | null {
   const user = useAuthStore((s) => s.user);
   const dc = useDisplayCurrency();
   const [wallet, setWallet] = useState<WalletData | null>(null);
@@ -28,7 +21,7 @@ export default function WalletInfo() {
   useEffect(() => {
     if (!user?.userId) return;
 
-    async function fetchWallet() {
+    async function fetchWallet(): Promise<void> {
       try {
         const { data } = await api.get<WalletData>(`/wallets/${user!.userId}`);
         setWallet(data);

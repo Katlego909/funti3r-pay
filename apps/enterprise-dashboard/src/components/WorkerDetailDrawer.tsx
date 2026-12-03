@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { HiOutlineArrowTopRightOnSquare } from 'react-icons/hi2';
 import { api } from '@funti3r/web-core';
+import type { WalletResponse } from '../api/wallets.js';
 import { useDisplayCurrency } from '../hooks/useDisplayCurrency.js';
 import { ErrorState, SlideOver, Row, SectionTitle, CopyButton, StatusBadge } from '@funti3r/ui';
 import { CURRENCY_META } from '../lib/currencyMeta.js';
@@ -10,26 +11,24 @@ interface Profile {
   id: string; email: string; status?: string; country?: string | null;
   preferred_currency?: string; created_at: string;
 }
-interface Balance { asset_type: string; asset_code?: string; balance: string }
-interface WalletInfo { address?: string | null; balances?: Balance[] }
 interface PaymentRow {
   id: string; amount: string | number; currency: string; status: string;
   stellar_tx_hash?: string | null; created_at: string;
 }
 
-const fmtDate = (s?: string | null) => (s ? new Date(s).toLocaleDateString() : '—');
-function kycLabel(s?: string) {
+const fmtDate = (s?: string | null): string => (s ? new Date(s).toLocaleDateString() : '—');
+function kycLabel(s?: string): 'verified' | 'rejected' | 'none' | 'pending' {
   if (s === 'verified' || s === 'approved') return 'verified';
   if (s === 'rejected') return 'rejected';
   if (!s || s === 'none') return 'none';
   return 'pending';
 }
 
-export default function WorkerDetailDrawer({ workerId, onClose }: { workerId: string | null; onClose: () => void }) {
+export default function WorkerDetailDrawer({ workerId, onClose }: { workerId: string | null; onClose: () => void }): JSX.Element {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [wallet, setWallet] = useState<WalletInfo | null>(null);
+  const [wallet, setWallet] = useState<WalletResponse | null>(null);
   const [kyc, setKyc] = useState<string>('none');
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const dc = useDisplayCurrency();
@@ -41,7 +40,7 @@ export default function WorkerDetailDrawer({ workerId, onClose }: { workerId: st
 
     Promise.allSettled([
       api.get<Profile>(`/users/${workerId}`),
-      api.get<WalletInfo>(`/wallets/${workerId}`),
+      api.get<WalletResponse>(`/wallets/${workerId}`),
       api.get<{ status?: string }>(`/compliance/${workerId}/status`),
       api.get<{ payments: PaymentRow[] }>(`/payouts?workerId=${workerId}&limit=50`),
     ]).then(([pr, wl, kc, pay]) => {

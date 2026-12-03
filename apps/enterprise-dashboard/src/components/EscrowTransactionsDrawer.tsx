@@ -15,7 +15,7 @@ const STATUS: Record<Escrow['status'], ['completed' | 'pending', string]> = {
 };
 
 /** Read-only side panel with an escrow's summary and full transaction history (worker wallet). */
-export default function EscrowTransactionsDrawer({ escrow, onClose }: { escrow: Escrow | null; onClose: () => void }) {
+export default function EscrowTransactionsDrawer({ escrow, onClose }: { escrow: Escrow | null; onClose: () => void }): JSX.Element {
   const dc = useDisplayCurrency();
   // Keep the last escrow so content stays put while the panel slides out.
   const last = useRef<Escrow | null>(null);

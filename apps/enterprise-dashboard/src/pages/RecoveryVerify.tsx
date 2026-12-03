@@ -7,7 +7,7 @@ import { verifyRecoveryToken, registerPasskey, useAuthStore, apiErrorMessage } f
 
 type Stage = 'verifying' | 'enroll' | 'done' | 'error';
 
-export default function RecoveryVerify() {
+export default function RecoveryVerify(): JSX.Element {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
@@ -37,7 +37,7 @@ export default function RecoveryVerify() {
       });
   }, [searchParams]);
 
-  async function handleEnroll() {
+  async function handleEnroll(): Promise<void> {
     if (!user?.email) return;
     setEnrolling(true);
     try {
@@ -45,15 +45,15 @@ export default function RecoveryVerify() {
       toast.success('Passkey registered — you\'re all set on this device.');
       setStage('done');
       setTimeout(() => navigate('/'), 1500);
-    } catch (err: any) {
-      const msg = err?.message ?? 'Passkey registration failed';
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Passkey registration failed';
       toast.error(msg.includes('cancelled') ? 'Passkey prompt cancelled.' : msg);
     } finally {
       setEnrolling(false);
     }
   }
 
-  function skipToApp() {
+  function skipToApp(): void {
     toast.info('You can register your passkey anytime from your profile settings.');
     navigate('/');
   }

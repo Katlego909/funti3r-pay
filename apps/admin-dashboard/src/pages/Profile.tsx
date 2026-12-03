@@ -7,7 +7,7 @@ import { Card, Facts, Id, LoadState, Pill } from '../components/bits';
 import { when } from '../format';
 
 /** The signed-in admin's own account: who they are, and the name, phone and country they can change. */
-export default function Profile() {
+export default function Profile(): JSX.Element {
   const me = useAuthStore((s) => s.user);
   const id = me?.userId ?? '';
   const account = useLoad(() => admin.account(id), [id]);
@@ -19,7 +19,7 @@ export default function Profile() {
     if (u) setForm({ first_name: u.first_name ?? '', last_name: u.last_name ?? '', phone: u.phone ?? '', country: u.country ?? '' });
   }, [u]);
 
-  async function save(e: FormEvent) {
+  async function save(e: FormEvent): Promise<void> {
     e.preventDefault();
     setSaving(true);
     try {
@@ -33,7 +33,7 @@ export default function Profile() {
     }
   }
 
-  const field = (key: keyof typeof form, label: string, extra?: { maxLength?: number; placeholder?: string }) => (
+  const field = (key: keyof typeof form, label: string, extra?: { maxLength?: number; placeholder?: string }): JSX.Element => (
     <label className="admin-label">
       {label}
       <input value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} {...extra} />

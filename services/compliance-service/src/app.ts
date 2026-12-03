@@ -279,7 +279,7 @@ export function createApp({ query, autoApprove, sanctions, validityDays = DEFAUL
   // Never another company: a submission holds ID, bank and tax numbers.
 
   /** One person's KYC record as the API shows it, or null when they have none. */
-  async function kycRecord(targetUserId: string, masked: boolean) {
+  async function kycRecord(targetUserId: string, masked: boolean): Promise<Record<string, unknown> | null> {
     const result = await query(
       `SELECT id, user_id, ${EFFECTIVE_STATUS} AS status, data, verified_at, created_at, updated_at, sanctions_status, sanctions_matches
          FROM kyc_records WHERE user_id = $1`,

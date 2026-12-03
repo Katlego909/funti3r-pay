@@ -1,7 +1,16 @@
+import type { jsPDF } from 'jspdf';
+import type { CellHookData } from 'jspdf-autotable';
 import { IS_MAINNET, exportCSV } from '@funti3r/ui';
 
+/** Where the table autoTable last drew ends (autotable records it on the document; its typings do not declare it). */
+function lastTableBottom(doc: jsPDF): number {
+  return (doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
+}
+
 // jsPDF + autotable are ~400 KB, so they load only when someone actually exports a PDF.
-async function loadPdf() {
+interface PdfLibs { jsPDF: typeof jsPDF; autoTable: typeof import('jspdf-autotable').default }
+
+async function loadPdf(): Promise<PdfLibs> {
   const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   return { jsPDF, autoTable };
 }
@@ -47,7 +56,16 @@ const brandTable = {
 };
 
 /** A new A4 document with what the branded header and footer need. Lay content out from `top`. */
-async function brandedDoc(orientation: 'portrait' | 'landscape') {
+interface BrandedDoc {
+  doc: jsPDF;
+  autoTable: PdfLibs['autoTable'];
+  logo: string | null;
+  W: number;
+  top: number;
+  margin: (side: number) => { top: number; bottom: number; left: number; right: number };
+}
+
+async function brandedDoc(orientation: 'portrait' | 'landscape'): Promise<BrandedDoc> {
   const [{ jsPDF, autoTable }, logo] = await Promise.all([loadPdf(), loadLogo()]);
   const doc = new jsPDF({ orientation, unit: 'pt', format: 'a4' });
   return {
@@ -65,10 +83,10 @@ async function brandedDoc(orientation: 'portrait' | 'landscape') {
  * Draws the header band (logo, title, subtitle, orange accent rule) and the footer (platform line, generated time,
  * page numbers) on every page, then downloads. Call it last, once all content is laid out.
  */
-function finishBranded(doc: any, logo: string | null, title: string, subtitle: string, filename: string, side = 32) {
+function finishBranded(doc: jsPDF, logo: string | null, title: string, subtitle: string, filename: string, side = 32): void {
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
-  const pages = doc.internal.getNumberOfPages();
+  const pages = doc.getNumberOfPages();
   const generated = `Generated ${new Date().toLocaleString()}`;
 
   for (let i = 1; i <= pages; i++) {
@@ -116,7 +134,7 @@ function finishBranded(doc: any, logo: string | null, title: string, subtitle: s
 }
 
 /** Red band for anything produced on the test network, so it cannot pass as a record of real money. Returns the next y. */
-function testnetBanner(doc: any, x: number, y: number, width: number, text: string): number {
+function testnetBanner(doc: jsPDF, x: number, y: number, width: number, text: string): number {
   doc.setFillColor(254, 226, 226);
   doc.roundedRect(x, y, width, 24, 4, 4, 'F');
   doc.setFont('helvetica', 'bold');
@@ -126,9 +144,9 @@ function testnetBanner(doc: any, x: number, y: number, width: number, text: stri
   return y + 36;
 }
 
-function timestamp() {
+function timestamp(): string {
   const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
+  const pad = (n: number): string => String(n).padStart(2, '0');
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
 }
 
@@ -141,7 +159,7 @@ export async function exportPDF(
   rows: unknown[][],
   filename: string,
   columnStyles?: Record<number, { cellWidth?: 'auto' | 'wrap' | number }>,
-) {
+): Promise<void> {
   const { doc, autoTable, logo, top, margin } = await brandedDoc('landscape');
 
   autoTable(doc, {
@@ -171,7 +189,7 @@ export interface ExportPayment {
 }
 
 const PAYMENT_HEADERS = ['ID', 'Worker', 'Amount', 'Currency', 'Status', 'Tx Hash', 'Date'];
-const paymentRow = (p: ExportPayment) => [
+const paymentRow = (p: ExportPayment): (string | number)[] => [
   p.id,
   p.worker_email ?? p.worker_id,
   p.amount,
@@ -181,10 +199,10 @@ const paymentRow = (p: ExportPayment) => [
   new Date(p.created_at).toLocaleString(),
 ];
 
-export function exportPaymentsCSV(payments: ExportPayment[], suffix = '') {
+export function exportPaymentsCSV(payments: ExportPayment[], suffix = ''): void {
   exportCSV(PAYMENT_HEADERS, payments.map(paymentRow), `funti3rpay-payments${suffix}-${timestamp()}.csv`);
 }
-export function exportPaymentsPDF(payments: ExportPayment[], suffix = '') {
+export function exportPaymentsPDF(payments: ExportPayment[], suffix = ''): Promise<void> {
   return exportPDF(
     'Payment Report',
     new Date().toLocaleDateString(),
@@ -213,11 +231,11 @@ export interface ExportMilestone {
 }
 
 const MILESTONE_HEADERS = ['Escrow', 'Milestone', 'Amount', 'Token', 'Status', 'Expires', 'Approved', 'Claimed', 'Approve Tx', 'Claim Tx', 'Refund Tx'];
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '');
-const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : '');
+const when = (iso: string | null): string => (iso ? new Date(iso).toLocaleString() : '');
+const day = (iso: string | null): string => (iso ? new Date(iso).toLocaleDateString() : '');
 /** A 64-character hash does not fit a page column; the PDF shows its ends, the CSV carries the whole thing. */
-const shortHash = (h: string | null) => (h ? `${h.slice(0, 8)}…${h.slice(-8)}` : '');
-const milestoneRow = (m: ExportMilestone) => [
+const shortHash = (h: string | null): string => (h ? `${h.slice(0, 8)}…${h.slice(-8)}` : '');
+const milestoneRow = (m: ExportMilestone): (string | number)[] => [
   m.escrowId,
   m.position ? `${m.title} (${m.position})` : m.title,
   m.amount,
@@ -231,10 +249,10 @@ const milestoneRow = (m: ExportMilestone) => [
   m.refundTxHash ?? '',
 ];
 
-export function exportMilestonesCSV(milestones: ExportMilestone[], suffix = '') {
+export function exportMilestonesCSV(milestones: ExportMilestone[], suffix = ''): void {
   exportCSV(MILESTONE_HEADERS, milestones.map(milestoneRow), `funti3rpay-escrow-milestones${suffix}-${timestamp()}.csv`);
 }
-export function exportMilestonesPDF(milestones: ExportMilestone[], suffix = '') {
+export function exportMilestonesPDF(milestones: ExportMilestone[], suffix = ''): Promise<void> {
   const rows = milestones.map((m) => [
     shortHash(m.escrowId),
     m.position ? `${m.title} (${m.position})` : m.title,
@@ -276,7 +294,7 @@ export interface ExportCashout {
 }
 
 const CASHOUT_HEADERS = ['Date', 'Status', 'Recipient Collects', 'Country', 'Pickup Reference', 'Sent (USDC)', 'Fee', 'XLM Spent', 'Settlement Tx', 'Mode'];
-const cashoutRow = (c: ExportCashout) => [
+const cashoutRow = (c: ExportCashout): (string | number)[] => [
   new Date(c.createdAt).toLocaleString(),
   c.status,
   c.receiveAmount ? `${c.receiveAmount}${c.receiveCurrency ? ` ${c.receiveCurrency}` : ''}` : '',
@@ -289,10 +307,10 @@ const cashoutRow = (c: ExportCashout) => [
   c.sandbox ? 'Sandbox (no cash dispensed)' : 'Live',
 ];
 
-export function exportCashoutsCSV(cashouts: ExportCashout[]) {
+export function exportCashoutsCSV(cashouts: ExportCashout[]): void {
   exportCSV(CASHOUT_HEADERS, cashouts.map(cashoutRow), `funti3rpay-cashouts-${timestamp()}.csv`);
 }
-export function exportCashoutsPDF(cashouts: ExportCashout[]) {
+export function exportCashoutsPDF(cashouts: ExportCashout[]): Promise<void> {
   const rows = cashouts.map((c) => {
     const row = cashoutRow(c);
     row[8] = shortHash(c.settlementHash);
@@ -324,7 +342,7 @@ export interface ExportWorker {
 }
 
 const WORKER_HEADERS = ['ID', 'Email', 'Name', 'Country', 'Currency', 'KYC', 'Stellar Key', 'Joined'];
-const workerRow = (w: ExportWorker) => [
+const workerRow = (w: ExportWorker): string[] => [
   w.id,
   w.email,
   [w.first_name, w.last_name].filter(Boolean).join(' ') || '—',
@@ -335,10 +353,10 @@ const workerRow = (w: ExportWorker) => [
   w.created_at ? new Date(w.created_at).toLocaleDateString() : '—',
 ];
 
-export function exportWorkersCSV(workers: ExportWorker[]) {
+export function exportWorkersCSV(workers: ExportWorker[]): void {
   exportCSV(WORKER_HEADERS, workers.map(workerRow), `funti3rpay-workers-${timestamp()}.csv`);
 }
-export function exportWorkersPDF(workers: ExportWorker[]) {
+export function exportWorkersPDF(workers: ExportWorker[]): Promise<void> {
   return exportPDF('Worker Report', new Date().toLocaleDateString(), WORKER_HEADERS, workers.map(workerRow), `funti3rpay-workers-${timestamp()}.pdf`);
 }
 
@@ -368,7 +386,7 @@ export interface PayslipData {
 
 const MONO_ROWS = new Set(['Stellar Tx Hash', 'Worker Stellar Address', 'Payment ID']);
 
-export async function generatePayslip(p: PayslipData) {
+export async function generatePayslip(p: PayslipData): Promise<void> {
   const { doc, autoTable, logo, W, top, margin } = await brandedDoc('portrait');
   const M = 56;
   const inner = W - M * 2;
@@ -415,9 +433,9 @@ export async function generatePayslip(p: PayslipData) {
   y += 14;
 
   // Details table
-  const fmtDate = (d: string) =>
+  const fmtDate = (d: string): string =>
     new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
-  const fmtTime = (d: string) => new Date(d).toLocaleString();
+  const fmtTime = (d: string): string => new Date(d).toLocaleString();
 
   const rows: [string, string][] = [['Payment Date', fmtDate(p.createdAt)]];
   if (p.completedAt) rows.push(['Completed', fmtTime(p.completedAt)]);
@@ -446,15 +464,15 @@ export async function generatePayslip(p: PayslipData) {
     alternateRowStyles: brandTable.alternateRowStyles,
     margin: margin(M),
     // Hashes, addresses and ids in monospace, small enough to sit on one line and be copied whole.
-    didParseCell: (cell: any) => {
-      if (cell.section === 'body' && cell.column.index === 1 && MONO_ROWS.has(String(cell.row.raw[0]))) {
+    didParseCell: (cell: CellHookData) => {
+      if (cell.section === 'body' && cell.column.index === 1 && Array.isArray(cell.row.raw) && MONO_ROWS.has(String(cell.row.raw[0]))) {
         cell.cell.styles.font = 'courier';
         cell.cell.styles.fontSize = 7;
       }
     },
   });
 
-  const afterTable = (doc as any).lastAutoTable.finalY + 20;
+  const afterTable = lastTableBottom(doc) + 20;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(...BRAND.muted);
@@ -479,7 +497,7 @@ export interface ExportSummary {
   successRate?: number;
 }
 
-export function exportAnalyticsCSV(summary: ExportSummary, recentPayments: ExportPayment[]) {
+export function exportAnalyticsCSV(summary: ExportSummary, recentPayments: ExportPayment[]): void {
   const summaryRows = [
     ['Metric', 'Value'],
     ['Total Payments', summary.totalCount],
@@ -495,7 +513,7 @@ export function exportAnalyticsCSV(summary: ExportSummary, recentPayments: Expor
   exportCSV([], all, `funti3rpay-analytics-${timestamp()}.csv`);
 }
 
-export async function exportAnalyticsPDF(summary: ExportSummary, recentPayments: ExportPayment[]) {
+export async function exportAnalyticsPDF(summary: ExportSummary, recentPayments: ExportPayment[]): Promise<void> {
   const { doc, autoTable, logo, top, margin } = await brandedDoc('landscape');
 
   // Summary KPIs
@@ -518,7 +536,7 @@ export async function exportAnalyticsPDF(summary: ExportSummary, recentPayments:
     margin: margin(32),
   });
 
-  const afterSummary = (doc as any).lastAutoTable.finalY + 22;
+  const afterSummary = lastTableBottom(doc) + 22;
   doc.setFontSize(10);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(...BRAND.primary);
@@ -555,12 +573,12 @@ export interface IncomeStatementData {
  * transaction hash, so anyone can check it on the public ledger. Amounts are what arrived; payments do not record their
  * USD value at the time, so the USD total is labelled as today's value.
  */
-export async function generateIncomeStatement(s: IncomeStatementData) {
+export async function generateIncomeStatement(s: IncomeStatementData): Promise<void> {
   const { doc, autoTable, logo, W, top, margin } = await brandedDoc('portrait');
   const H = doc.internal.pageSize.getHeight();
   const M = 48;
-  const day = (d: Date | string) => new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-  const num = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 7 });
+  const day = (d: Date | string): string => new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  const num = (n: number): string => n.toLocaleString(undefined, { maximumFractionDigits: 7 });
   let y = top - 8;
 
   if (!s.isMainnet) y = testnetBanner(doc, M, y, W - M * 2, 'STELLAR TEST NETWORK: NOT REAL MONEY. NOT VALID AS PROOF OF INCOME.');
@@ -610,7 +628,7 @@ export async function generateIncomeStatement(s: IncomeStatementData) {
     columnStyles: { 0: { fontStyle: 'bold', textColor: BRAND.primary }, 1: { halign: 'right', fontStyle: 'bold' } },
     margin: margin(M),
   });
-  y = (doc as any).lastAutoTable.finalY + 18;
+  y = lastTableBottom(doc) + 18;
 
   autoTable(doc, {
     startY: y,
@@ -622,7 +640,7 @@ export async function generateIncomeStatement(s: IncomeStatementData) {
     columnStyles: { 0: { cellWidth: 62 }, 1: { cellWidth: 100 }, 2: { cellWidth: 75 }, 3: { font: 'courier', fontSize: 6.5 } },
     margin: margin(M),
   });
-  y = (doc as any).lastAutoTable.finalY + 20;
+  y = lastTableBottom(doc) + 20;
   if (y > H - FOOTER_H - 40) {
     doc.addPage();
     y = top;
@@ -637,7 +655,7 @@ export async function generateIncomeStatement(s: IncomeStatementData) {
   doc.text(doc.splitTextToSize(note, W - M * 2), M, y);
 
   // Local dates: toISOString would name a period starting 1 Jan after 31 Dec east of GMT.
-  const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const ymd = (d: Date): string => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const file = `funti3rpay-income-statement-${ymd(s.from)}-to-${ymd(s.to)}.pdf`;
   finishBranded(doc, logo, 'Income Statement', `${day(s.from)} to ${day(s.to)}`, file, M);
 }

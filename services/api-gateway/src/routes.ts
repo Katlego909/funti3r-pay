@@ -1,5 +1,5 @@
 import express from 'express';
-import { createProxyMiddleware } from 'http-proxy-middleware';
+import { createProxyMiddleware, type RequestHandler } from 'http-proxy-middleware';
 import { createLogger, requireRole } from '@funti3r/shared-utils';
 
 const logger = createLogger('APIGateway');
@@ -11,7 +11,7 @@ export interface Upstreams {
   analytics: string;
 }
 
-function proxy(target: string, pathRewrite?: Record<string, string>) {
+function proxy(target: string, pathRewrite?: Record<string, string>): RequestHandler {
   return createProxyMiddleware({
     target,
     changeOrigin: true,
@@ -48,7 +48,7 @@ const READINESS_TIMEOUT_MS = 5000;
  * Every service's own readiness report (`/health/ready`, from registerHealth), side by side for the admin console. A
  * service that does not answer is shown as unreachable rather than failing the whole page.
  */
-async function servicesReadiness(upstreams: Upstreams) {
+async function servicesReadiness(upstreams: Upstreams): Promise<Record<string, object>> {
   const entries = await Promise.all(Object.entries(upstreams).map(async ([name, url]) => {
     try {
       const res = await fetch(`${url}/health/ready`, { signal: AbortSignal.timeout(READINESS_TIMEOUT_MS) });

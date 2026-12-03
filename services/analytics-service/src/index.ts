@@ -204,7 +204,7 @@ async function createFuturePartitions(monthsAhead: number): Promise<void> {
 
 // ── Bootstrap ─────────────────────────────────────────────────────────────────
 
-async function start() {
+async function start(): Promise<void> {
   await initPostgres();
   logger.info('PostgreSQL connected');
   const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -221,7 +221,7 @@ async function start() {
     logger.info(`Analytics Service running on port ${PORT}`);
   });
 
-  server.on('error', (err: any) => {
+  server.on('error', (err: NodeJS.ErrnoException) => {
     if (err.code === 'EADDRINUSE') {
       logger.error(`Port ${PORT} already in use`, { port: PORT });
     } else {

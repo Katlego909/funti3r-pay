@@ -11,7 +11,7 @@ const centered = {
 } as const;
 
 /** Shown while the session is created and the MoneyGram page loads; holds the space so the modal does not jump. */
-function Opening({ overlay = false }: { overlay?: boolean }) {
+function Opening({ overlay = false }: { overlay?: boolean }): JSX.Element {
   return (
     <div
       role="status"
@@ -39,7 +39,7 @@ interface Props {
 }
 
 /** Worker cashes out of their wallet balance through MoneyGram (cash pickup). */
-export default function MoneyGramCashoutModal({ open, onClose, onChanged }: Props) {
+export default function MoneyGramCashoutModal({ open, onClose, onChanged }: Props): JSX.Element {
   const [session, setSession] = useState<MoneyGramSession | null>(null);
   const [error, setError] = useState('');
   const [widgetReady, setWidgetReady] = useState(false);
@@ -55,11 +55,11 @@ export default function MoneyGramCashoutModal({ open, onClose, onChanged }: Prop
     setWidgetReady(false);
     startMoneyGramCashout()
       .then((s) => { if (!cancelled) setSession(s); })
-      .catch((err: any) => { if (!cancelled) setError(apiErrorMessage(err, 'Could not open MoneyGram')); });
+      .catch((err: unknown) => { if (!cancelled) setError(apiErrorMessage(err, 'Could not open MoneyGram')); });
     return () => { cancelled = true; };
   }, [open, attempt]);
 
-  function close() {
+  function close(): void {
     setSession(null);
     onChanged();
     onClose();
@@ -73,7 +73,7 @@ export default function MoneyGramCashoutModal({ open, onClose, onChanged }: Prop
       toast.success('Funds sent to MoneyGram');
       onChanged();
       return txHash;
-    } catch (err: any) {
+    } catch (err) {
       throw new Error(apiErrorMessage(err, 'Could not send the funds to MoneyGram'), { cause: err });
     }
   }

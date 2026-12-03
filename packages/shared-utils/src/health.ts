@@ -13,7 +13,9 @@ export interface HealthCheck {
 
 const CHECK_TIMEOUT_MS = 3000;
 
-async function timed(run: () => Promise<void>) {
+type CheckResult = { ok: true; ms: number } | { ok: false; ms: number; error: string };
+
+async function timed(run: () => Promise<void>): Promise<CheckResult> {
   const started = Date.now();
   try {
     await Promise.race([
@@ -33,7 +35,7 @@ async function timed(run: () => Promise<void>) {
  * refuse the requests that do not need it. `/health` stays as the plain liveness answer the compose healthchecks use.
  */
 export function registerHealth(app: App, service: string, checks: Record<string, HealthCheck> = {}): void {
-  const live = (_req: unknown, res: Res) => { res.status(200).json({ status: 'healthy', service, uptime: process.uptime() }); };
+  const live = (_req: unknown, res: Res): void => { res.status(200).json({ status: 'healthy', service, uptime: process.uptime() }); };
   app.get('/health', live);
   app.get('/health/live', live);
 

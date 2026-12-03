@@ -5,12 +5,12 @@ import { HiOutlineCheckCircle } from 'react-icons/hi2';
 import { toast } from 'sonner';
 import { requestRecoveryLink } from '@funti3r/web-core';
 
-export default function RecoveryStart() {
+export default function RecoveryStart(): JSX.Element {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
 
-  async function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent): Promise<void> {
     e.preventDefault();
     setLoading(true);
     try {

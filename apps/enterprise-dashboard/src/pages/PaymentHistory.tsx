@@ -15,7 +15,7 @@ import { EmptyState, ErrorState, PageHeader, ExportButtons, SkeletonTable, Statu
 import IncomeStatementButton from '../components/IncomeStatementButton.js';
 import { EXPLORER } from '@funti3r/ui';
 
-export default function PaymentHistory() {
+export default function PaymentHistory(): JSX.Element {
   const dc = useDisplayCurrency();
   const user = useAuthStore((s) => s.user);
   const [payments, setPayments] = useState<Payment[]>([]);

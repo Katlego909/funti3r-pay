@@ -90,7 +90,14 @@ function formatMessage(level: LogLevel, context: string, message: string, data?:
   return `[${timestamp}] [${level.toUpperCase()}] [${context}]${reqStr}${dataStr} ${message}`;
 }
 
-export function createLogger(context: string) {
+export interface Logger {
+  debug: (message: string, data?: unknown) => void;
+  info: (message: string, data?: unknown) => void;
+  warn: (message: string, data?: unknown) => void;
+  error: (message: string, data?: unknown) => void;
+}
+
+export function createLogger(context: string): Logger {
   return {
     debug: (message: string, data?: unknown) => {
       if (shouldLog('debug')) console.log(formatMessage('debug', context, message, data));

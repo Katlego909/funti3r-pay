@@ -142,7 +142,7 @@ const CATEGORIES: HelpCategory[] = [
   },
 ];
 
-export default function HelpCenter() {
+export default function HelpCenter(): JSX.Element {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [contactIntent, setContactIntent] = useState<'demo' | 'sales' | null>(null);

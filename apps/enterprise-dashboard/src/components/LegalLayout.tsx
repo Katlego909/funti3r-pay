@@ -16,7 +16,7 @@ export default function LegalLayout({
   updated: string;
   intro?: string;
   sections: Section[];
-}) {
+}): JSX.Element {
   useEffect(() => { window.scrollTo(0, 0); }, []);
 
   return (

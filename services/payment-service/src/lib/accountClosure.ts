@@ -29,7 +29,7 @@ export async function closureBlockers(userId: string): Promise<string[]> {
     [userId],
   )).rows[0] ?? {};
 
-  const n = (v: unknown) => Number(v ?? 0);
+  const n = (v: unknown): number => Number(v ?? 0);
   if (n(counts.escrows) > 0) blockers.push(`${n(counts.escrows)} escrow(s) are still active. Wait for them to complete or be refunded.`);
   if (n(counts.payments) > 0) blockers.push(`${n(counts.payments)} payment(s) have not settled yet.`);
   if (n(counts.cashouts) > 0) blockers.push(`${n(counts.cashouts)} cash-out(s) are still in progress.`);

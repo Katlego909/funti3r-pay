@@ -18,7 +18,7 @@ const router: RouterType = Router();
  * Body: { email }
  * Returns WebAuthn authentication options.
  */
-const loginStartHandler = async (req: express.Request, res: express.Response) => {
+const loginStartHandler = async (req: express.Request, res: express.Response): Promise<express.Response | undefined> => {
   const { email, origin } = req.body as { email: string; origin?: string };
   if (!email) throw new ValidationError('email is required');
 
@@ -70,7 +70,7 @@ registerAuthRoute(router, 'login/start', loginStartHandler);
  * Body: { email, credential: AuthenticationResponseJSON }
  * Verifies the WebAuthn assertion and returns a JWT.
  */
-const loginFinishHandler = async (req: express.Request, res: express.Response) => {
+const loginFinishHandler = async (req: express.Request, res: express.Response): Promise<express.Response | undefined> => {
   const { email, credential, origin } = req.body as {
     email: string;
     credential: Record<string, unknown>;
@@ -147,7 +147,7 @@ registerAuthRoute(router, 'login/finish', loginFinishHandler);
  * Exists so local testing doesn't require re-registering a passkey every time
  * (passkeys are device/browser/origin-scoped and wiped on DB resets).
  */
-const devLoginHandler = async (req: express.Request, res: express.Response) => {
+const devLoginHandler = async (req: express.Request, res: express.Response): Promise<express.Response | undefined> => {
   if (process.env.NODE_ENV === 'production' || process.env.ENABLE_DEV_LOGIN !== 'true') {
     return res.status(404).json({ error: 'Not found' });
   }
@@ -175,7 +175,7 @@ router.post('/api/auth/dev-login', devLoginHandler);
  * POST /auth/refresh
  * Uses the httpOnly refresh_token cookie to issue a new access token.
  */
-const refreshHandler = async (req: express.Request, res: express.Response) => {
+const refreshHandler = async (req: express.Request, res: express.Response): Promise<void> => {
   const token: string | undefined = req.cookies?.refresh_token;
   if (!token) throw new AuthenticationError('No refresh token');
 
@@ -196,7 +196,7 @@ registerAuthRoute(router, 'refresh', refreshHandler);
  * POST /auth/logout
  * Clears the refresh token from Redis and the cookie.
  */
-const logoutHandler = async (req: express.Request, res: express.Response) => {
+const logoutHandler = async (req: express.Request, res: express.Response): Promise<void> => {
   const token: string | undefined = req.cookies?.refresh_token;
   if (token) await deleteKey(`refresh:${hashRefreshToken(token)}`);
   res.clearCookie('refresh_token', { path: REFRESH_COOKIE_PATH });

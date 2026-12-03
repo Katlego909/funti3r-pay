@@ -7,9 +7,8 @@
  * of a brand-new invite. Everything runs in one transaction, so a lost race (23505 from a concurrent accept) rolls the
  * invite back to pending too, ready for a genuine retry. The inviter is told after the commit (see `notify`).
  */
-import type { Notification } from '@funti3r/database';
+import { isUniqueViolation, type Notification, type Rows } from '@funti3r/database';
 
-interface Rows { rows: any[] }
 type Query = (sql: string, params?: unknown[]) => Promise<Rows>;
 
 export interface CompanyInviteDeps {
@@ -52,8 +51,8 @@ export async function acceptCompanyInvite(token: string, userId: string, deps: C
            SET status = 'active', company_role = EXCLUDED.company_role, updated_at = NOW()`,
         [companyId, userId, companyRole],
       );
-    } catch (err: any) {
-      if (err?.code === '23505') return { result: 'already_member' }; // lost a race; the transaction undoes the UPDATE
+    } catch (err) {
+      if (isUniqueViolation(err)) return { result: 'already_member' }; // lost a race; the transaction undoes the UPDATE
       throw err;
     }
 

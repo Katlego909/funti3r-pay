@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { Router as RouterType } from 'express';
-import { deleteKey, getJSON, query, setJSON, transaction } from '@funti3r/database';
+import { deleteKey, getJSON, isUniqueViolation, query, setJSON, transaction } from '@funti3r/database';
 import { UserRole } from '@funti3r/shared-types';
 import { createLogger, encryptToString, stellarNetwork, ValidationError } from '@funti3r/shared-utils';
 import { generateRegistrationOptions, verifyRegistrationResponse } from '@simplewebauthn/server';
@@ -43,7 +43,7 @@ async function fundTestnetEmployer(publicKey: string): Promise<void> {
  * Body: { email, role }
  * Returns WebAuthn registration options and stores the challenge in Redis.
  */
-const registerStartHandler = async (req: express.Request, res: express.Response) => {
+const registerStartHandler = async (req: express.Request, res: express.Response): Promise<express.Response | undefined> => {
   const { email } = req.body;
   // Anyone may sign up as an employer or a worker, never as a platform admin (granted by hand: scripts/grant-admin.ts).
   const role = selfRegisterRole(req.body?.role);
@@ -94,7 +94,7 @@ registerAuthRoute(router, 'register/start', registerStartHandler);
  * Verifies the WebAuthn credential, creates the user with a classic
  * Stellar account, and returns a JWT.
  */
-const registerFinishHandler = async (req: express.Request, res: express.Response) => {
+const registerFinishHandler = async (req: express.Request, res: express.Response): Promise<express.Response | undefined> => {
   try {
     const { email, credential, origin, inviteToken, companyInviteToken } = req.body as {
       email: string;
@@ -253,7 +253,7 @@ const registerFinishHandler = async (req: express.Request, res: express.Response
       ...(companyInviteError !== undefined ? { companyInviteError } : {}),
     });
   } catch (err) {
-    if ((err as { code?: unknown })?.code === '23505') return res.status(409).json({ error: 'Email already registered' });
+    if (isUniqueViolation(err)) return res.status(409).json({ error: 'Email already registered' });
     throw err;
   }
 };
