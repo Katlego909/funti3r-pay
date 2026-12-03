@@ -317,7 +317,8 @@ export interface ExportWorker {
   last_name?: string;
   country?: string;
   preferred_currency?: string;
-  kyc_status?: string;
+  /** The worker's KYC decision from the compliance service (the Workers page loads it beside the list). */
+  kyc?: { status: string };
   stellar_public_key?: string | null;
   created_at?: string;
 }
@@ -329,7 +330,7 @@ const workerRow = (w: ExportWorker) => [
   [w.first_name, w.last_name].filter(Boolean).join(' ') || '—',
   w.country ?? '—',
   w.preferred_currency ?? 'USDC',
-  w.kyc_status ?? '—',
+  w.kyc?.status ?? '—',
   w.stellar_public_key ?? '—',
   w.created_at ? new Date(w.created_at).toLocaleDateString() : '—',
 ];

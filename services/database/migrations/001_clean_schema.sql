@@ -1,16 +1,8 @@
 -- Funti3r-Pay Clean Schema
 -- This is the definitive schema for Phase 1
 
--- Drop old tables (development only)
-DROP TABLE IF EXISTS payment_signatures CASCADE;
-DROP TABLE IF EXISTS payments CASCADE;
-DROP TABLE IF EXISTS wallets CASCADE;
-DROP TABLE IF EXISTS enterprise_workers CASCADE;
-DROP TABLE IF EXISTS enterprises CASCADE;
-DROP TABLE IF EXISTS kyc_records CASCADE;
-DROP TABLE IF EXISTS audit_logs CASCADE;
-DROP TABLE IF EXISTS refresh_token_blacklist CASCADE;
-DROP TABLE IF EXISTS users CASCADE;
+-- No DROP TABLE here, on purpose: this file used to start by dropping every table it creates, which wiped users and
+-- payments if it ever ran against a database whose _migrations record was lost. It builds a fresh database only.
 
 -- Core Users Table
 CREATE TABLE users (

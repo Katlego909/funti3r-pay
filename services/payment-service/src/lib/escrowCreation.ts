@@ -15,6 +15,7 @@ import { query, transaction, notify } from '@funti3r/database';
 import { AppError, createLogger } from '@funti3r/shared-utils';
 import { contractCallOutcome } from './escrow.js';
 import type { OnSigned } from './stellar.js';
+import { sumAmounts } from './amounts.js';
 
 const logger = createLogger('EscrowCreation');
 
@@ -118,7 +119,7 @@ export async function completeEscrowCreation(
     const c = (await client.query(`SELECT * FROM escrow_creations WHERE id = $1 FOR UPDATE`, [creationId])).rows[0];
     if (!c) throw new Error(`Escrow creation ${creationId} not found`);
     const milestones = c.milestones as MilestoneSpec[];
-    const total = milestones.reduce((s, m) => s + Number(m.amount), 0);
+    const total = sumAmounts(milestones.map((m) => m.amount));
     const count = milestones.length;
     if (c.status === 'done') return { escrowId: c.escrow_id as string, created: false, workerId: c.worker_id as string, total, count, tokenCode: c.token_code as string };
 

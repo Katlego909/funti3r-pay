@@ -45,11 +45,30 @@ test('a company owner with other members is blocked, as are payment-service bloc
 });
 
 test('a blocked account is not touched', async () => {
-  const { deps, statements, committed } = fakeDeps({ paymentBlockers: ['1 escrow(s) are still active.'] });
+  const { deps, statements } = fakeDeps({ paymentBlockers: ['1 escrow(s) are still active.'] });
   const result = await closeAccount(USER, 'worker', 'req-1', deps);
   assert.deepEqual(result, { closed: false, blockers: ['1 escrow(s) are still active.'] });
-  assert.equal(committed(), false);
   assert.ok(!statements.some(isWrite));
+});
+
+test('the user row is locked before anything is checked, so a payout cannot slip in between check and close', async () => {
+  const order: string[] = [];
+  const { deps } = fakeDeps();
+  const query = deps.query;
+  deps.query = async (sql, params) => {
+    if (/FOR UPDATE/.test(sql)) order.push('lock');
+    if (/FROM enterprise_members other/.test(sql)) order.push('team check');
+    return query(sql, params);
+  };
+  const { paymentBlockers } = deps;
+  deps.paymentBlockers = async () => {
+    order.push('payment check');
+    return paymentBlockers();
+  };
+  const innerTransaction = deps.transaction;
+  deps.transaction = (fn) => innerTransaction((client) => fn({ query: deps.query }));
+  await closeAccount(USER, 'worker', undefined, deps);
+  assert.deepEqual(order, ['lock', 'team check', 'payment check']);
 });
 
 test('if payment-service cannot answer, nothing is closed', async () => {
