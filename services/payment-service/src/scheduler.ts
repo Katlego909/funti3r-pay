@@ -11,7 +11,7 @@ import { findTransactionByMemoHash, payoutOutcome, sponsorPublicKey, spendableXl
 import { recordAllMissingEscrowPayments } from './lib/escrowAccounting.js';
 import { notifyPaymentSettled } from './lib/paymentNotifications.js';
 import { jobRunsTotal, jobSeconds, sponsorXlm, stuckCashouts, stuckPayments } from './lib/metrics.js';
-import { runBatchPayout } from './app.js';
+import { runBatchPayout } from './lib/payout.js';
 import { batchVerdict } from './lib/paymentStatus.js';
 
 const logger = createLogger('Scheduler');
