@@ -18,7 +18,7 @@ const router: RouterType = Router();
  *  - USD:    { workerId, amountUsd }             → employer sends USD; the worker
  *            receives their PREFERRED currency, converted at the live FX rate.
  */
-router.post('/', recoveryHold(), async (req, res, next) => {
+router.post('/', recoveryHold(), async (req, res) => {
   const requesterId = req.headers['x-user-id'] as string | undefined;
   const requesterRole = req.headers['x-user-role'] as string | undefined;
   if (requesterRole !== 'enterprise' || !requesterId) return res.status(403).json({ error: 'Enterprise role required' });
@@ -36,27 +36,23 @@ router.post('/', recoveryHold(), async (req, res, next) => {
   let amountNum: number;
   let usdAmount: number | undefined;
 
-  try {
-    if (amountUsd != null) {
-      // USD mode: derive the worker's preferred currency and convert.
-      const usd = Number(amountUsd);
-      if (!Number.isFinite(usd) || usd <= 0) return res.status(400).json({ error: 'amountUsd must be a positive number' });
-      const wkr = await query('SELECT preferred_currency FROM users WHERE id = $1', [workerId]);
-      asset = (wkr.rows[0]?.preferred_currency || 'USDC').toUpperCase();
-      if (!isSupportedCurrency(asset)) return res.status(400).json({ error: `Worker preferred currency unsupported: ${asset}` });
-      const rate = await usdToCurrencyRate(asset);          // local units per USD
-      amountNum = Math.round(usd * rate * 1e7) / 1e7;        // exact local amount (7dp)
-      usdAmount = usd;
-    } else {
-      // Exact mode.
-      if (amount == null) return res.status(400).json({ error: 'Provide amountUsd, or amount + currency' });
-      amountNum = Number(amount);
-      if (!Number.isFinite(amountNum) || amountNum <= 0) return res.status(400).json({ error: 'amount must be a positive number' });
-      asset = String(currency || 'XLM').toUpperCase();
-      if (!isSupportedCurrency(asset)) return res.status(400).json({ error: `Unsupported currency: ${asset}` });
-    }
-  } catch (err) {
-    return next(err); // input mistakes were answered above; stale FX rates are a 503, anything else a 500
+  if (amountUsd != null) {
+    // USD mode: derive the worker's preferred currency and convert.
+    const usd = Number(amountUsd);
+    if (!Number.isFinite(usd) || usd <= 0) return res.status(400).json({ error: 'amountUsd must be a positive number' });
+    const wkr = await query('SELECT preferred_currency FROM users WHERE id = $1', [workerId]);
+    asset = (wkr.rows[0]?.preferred_currency || 'USDC').toUpperCase();
+    if (!isSupportedCurrency(asset)) return res.status(400).json({ error: `Worker preferred currency unsupported: ${asset}` });
+    const rate = await usdToCurrencyRate(asset);          // local units per USD
+    amountNum = Math.round(usd * rate * 1e7) / 1e7;        // exact local amount (7dp)
+    usdAmount = usd;
+  } else {
+    // Exact mode.
+    if (amount == null) return res.status(400).json({ error: 'Provide amountUsd, or amount + currency' });
+    amountNum = Number(amount);
+    if (!Number.isFinite(amountNum) || amountNum <= 0) return res.status(400).json({ error: 'amount must be a positive number' });
+    asset = String(currency || 'XLM').toUpperCase();
+    if (!isSupportedCurrency(asset)) return res.status(400).json({ error: `Unsupported currency: ${asset}` });
   }
 
   const { secret, error } = await resolveEnterpriseSecret(enterpriseId);
@@ -85,7 +81,7 @@ router.post('/', recoveryHold(), async (req, res, next) => {
  * just per-item. Payments execute sequentially (one Stellar source account →
  * one sequence number), but each item's destination currency is independent.
  */
-router.post('/batch', recoveryHold(), async (req, res, next) => {
+router.post('/batch', recoveryHold(), async (req, res) => {
   const requesterId = req.headers['x-user-id'] as string | undefined;
   const requesterRole = req.headers['x-user-role'] as string | undefined;
   if (requesterRole !== 'enterprise' || !requesterId) return res.status(403).json({ error: 'Enterprise role required' });
@@ -101,18 +97,14 @@ router.post('/batch', recoveryHold(), async (req, res, next) => {
   // their own preferred currency, resolved per item. The fixed field order keeps the idempotency payload hash stable.
   const normalized: BatchItem[] = items.map((it) => ({ workerId: it.workerId, amountUsd: it.amountUsd, memo: it.memo }));
 
-  try {
-    const r = await runBatchPayout(enterpriseId, normalized, idempotencyKey);
-    res.status(r.httpStatus).json(r.body);
-  } catch (err) {
-    next(err);
-  }
+  const r = await runBatchPayout(enterpriseId, normalized, idempotencyKey);
+  res.status(r.httpStatus).json(r.body);
 });
 
 /**
  * GET /payouts — list payments for an enterprise or worker.
  */
-router.get('/', async (req, res, next) => {
+router.get('/', async (req, res) => {
   const { workerId, status, limit = '20', offset = '0' } = req.query;
   const requesterId = req.headers['x-user-id'] as string | undefined;
   const requesterRole = req.headers['x-user-role'] as string | undefined;
@@ -124,50 +116,46 @@ router.get('/', async (req, res, next) => {
     return res.status(403).json({ error: 'Not authorized' });
   }
 
-  try {
-    const conditions: string[] = [];
-    const params: unknown[] = [];
-    let idx = 1;
+  const conditions: string[] = [];
+  const params: unknown[] = [];
+  let idx = 1;
 
-    if (requesterRole === 'enterprise') {
-      const ctx = await resolveCompanyContextOrSelf(requesterId, requesterRole);
-      if (!ctx) return res.status(403).json({ error: 'You do not belong to a company' });
-      conditions.push(`enterprise_id = $${idx++}`); params.push(ctx.ownerUserId);
-      if (workerId) { conditions.push(`worker_id = $${idx++}`); params.push(workerId); }
-    } else {
-      conditions.push(`worker_id = $${idx++}`); params.push(requesterId);
-    }
-    if (status) { conditions.push(`status = $${idx++}`); params.push(status); }
+  if (requesterRole === 'enterprise') {
+    const ctx = await resolveCompanyContextOrSelf(requesterId, requesterRole);
+    if (!ctx) return res.status(403).json({ error: 'You do not belong to a company' });
+    conditions.push(`enterprise_id = $${idx++}`); params.push(ctx.ownerUserId);
+    if (workerId) { conditions.push(`worker_id = $${idx++}`); params.push(workerId); }
+  } else {
+    conditions.push(`worker_id = $${idx++}`); params.push(requesterId);
+  }
+  if (status) { conditions.push(`status = $${idx++}`); params.push(status); }
 
-    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
-    params.push(Number(limit), Number(offset));
+  const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+  params.push(Number(limit), Number(offset));
 
-    const result = await query(
-      `SELECT id, enterprise_id, worker_id, amount, currency, status, rail, provider_reference,
+  const result = await query(
+    `SELECT id, enterprise_id, worker_id, amount, currency, status, rail, provider_reference,
               stellar_tx_hash, failure_reason, created_at, updated_at,
               (SELECT company_name FROM enterprises e WHERE e.user_id = payments.enterprise_id) AS company_name
          FROM payments
          ${where}
          ORDER BY created_at DESC
          LIMIT $${idx++} OFFSET $${idx}`,
-      params,
-    );
+    params,
+  );
 
-    const total = await query(
-      `SELECT COUNT(*) AS count FROM payments ${where}`,
-      params.slice(0, -2),
-    );
+  const total = await query(
+    `SELECT COUNT(*) AS count FROM payments ${where}`,
+    params.slice(0, -2),
+  );
 
-    res.json({ payments: result.rows, total: Number(total.rows[0].count) });
-  } catch (err) {
-    next(err);
-  }
+  res.json({ payments: result.rows, total: Number(total.rows[0].count) });
 });
 
 /**
  * GET /payouts/summary — dashboard aggregate stats.
  */
-router.get('/summary', async (req, res, next) => {
+router.get('/summary', async (req, res) => {
   const requesterId = req.headers['x-user-id'] as string | undefined;
   const requesterRole = req.headers['x-user-role'] as string | undefined;
 
@@ -186,48 +174,44 @@ router.get('/summary', async (req, res, next) => {
     return res.status(403).json({ error: 'Not authorized' });
   }
 
-  try {
-    const [byStatus, byCurrencyRows] = await Promise.all([
-      query(`SELECT status, COUNT(*) AS count FROM payments WHERE ${scope} = $1 GROUP BY status`, [scopeId]),
-      // Completed volume per currency — different currencies cannot be summed
-      // directly, so we aggregate per currency and convert each to USD.
-      query(
-        `SELECT currency, COALESCE(SUM(amount), 0) AS vol
+  const [byStatus, byCurrencyRows] = await Promise.all([
+    query(`SELECT status, COUNT(*) AS count FROM payments WHERE ${scope} = $1 GROUP BY status`, [scopeId]),
+    // Completed volume per currency — different currencies cannot be summed
+    // directly, so we aggregate per currency and convert each to USD.
+    query(
+      `SELECT currency, COALESCE(SUM(amount), 0) AS vol
            FROM payments WHERE ${scope} = $1 AND status = 'completed' GROUP BY currency`,
-        [scopeId],
-      ),
-    ]);
+      [scopeId],
+    ),
+  ]);
 
-    const total = byStatus.rows.reduce((s, r) => s + Number(r.count), 0);
-    const completed = byStatus.rows.find((r) => r.status === 'completed');
-    const successRate = total > 0 ? (Number(completed?.count ?? 0) / total) * 100 : 0;
+  const total = byStatus.rows.reduce((s, r) => s + Number(r.count), 0);
+  const completed = byStatus.rows.find((r) => r.status === 'completed');
+  const successRate = total > 0 ? (Number(completed?.count ?? 0) / total) * 100 : 0;
 
-    // Per-currency completed totals + a single USD-normalized total.
-    const byCurrency: Record<string, number> = {};
-    let completedVolumeUsd = 0;
-    for (const row of byCurrencyRows.rows) {
-      const code = String(row.currency);
-      const vol = Number(row.vol);
-      byCurrency[code] = vol;
-      completedVolumeUsd += await amountToUsd(code, vol);
-    }
-
-    res.json({
-      totalCount: total,
-      successRate: Math.round(successRate * 10) / 10,
-      byStatus: Object.fromEntries(byStatus.rows.map((r) => [r.status, Number(r.count)])),
-      byCurrency,
-      completedVolumeUsd: Math.round(completedVolumeUsd * 100) / 100,
-    });
-  } catch (err) {
-    next(err);
+  // Per-currency completed totals + a single USD-normalized total.
+  const byCurrency: Record<string, number> = {};
+  let completedVolumeUsd = 0;
+  for (const row of byCurrencyRows.rows) {
+    const code = String(row.currency);
+    const vol = Number(row.vol);
+    byCurrency[code] = vol;
+    completedVolumeUsd += await amountToUsd(code, vol);
   }
+
+  res.json({
+    totalCount: total,
+    successRate: Math.round(successRate * 10) / 10,
+    byStatus: Object.fromEntries(byStatus.rows.map((r) => [r.status, Number(r.count)])),
+    byCurrency,
+    completedVolumeUsd: Math.round(completedVolumeUsd * 100) / 100,
+  });
 });
 
 /**
  * GET /payouts/recent — last N payments for dashboard.
  */
-router.get('/recent', async (req, res, next) => {
+router.get('/recent', async (req, res) => {
   const requesterId = req.headers['x-user-id'] as string | undefined;
   const requesterRole = req.headers['x-user-role'] as string | undefined;
   const limit = Math.min(Number(req.query.limit ?? 10), 50);
@@ -247,9 +231,8 @@ router.get('/recent', async (req, res, next) => {
     return res.status(403).json({ error: 'Not authorized' });
   }
 
-  try {
-    const result = await query(
-      `SELECT p.id, p.enterprise_id, p.worker_id, u.email AS worker_email,
+  const result = await query(
+    `SELECT p.id, p.enterprise_id, p.worker_id, u.email AS worker_email,
               e.email AS enterprise_email, comp.company_name,
               p.amount, p.currency, p.status, 'stellar' AS rail, p.stellar_tx_hash,
               p.created_at, p.updated_at
@@ -260,12 +243,9 @@ router.get('/recent', async (req, res, next) => {
          WHERE ${scopeColumn} = $1
          ORDER BY p.created_at DESC
          LIMIT $2`,
-      [scopeId, limit],
-    );
-    res.json({ payments: result.rows });
-  } catch (err) {
-    next(err);
-  }
+    [scopeId, limit],
+  );
+  res.json({ payments: result.rows });
 });
 
 /**
@@ -280,17 +260,13 @@ router.get('/currencies', (_req, res) => {
  * GET /payouts/fx — live USD→currency rates for the supported payout currencies.
  * Lets the employer form preview the local amount a worker will receive.
  */
-router.get('/fx', async (_req, res, next) => {
-  try {
-    const rates = await getUsdRates();
-    const out: Record<string, number> = { USDC: 1 };
-    for (const c of PAYOUT_CURRENCIES) {
-      if (c.kind === 'local' && rates[c.code]) out[c.code] = rates[c.code];
-    }
-    res.json({ base: 'USD', rates: out });
-  } catch (err) {
-    next(err);
+router.get('/fx', async (_req, res) => {
+  const rates = await getUsdRates();
+  const out: Record<string, number> = { USDC: 1 };
+  for (const c of PAYOUT_CURRENCIES) {
+    if (c.kind === 'local' && rates[c.code]) out[c.code] = rates[c.code];
   }
+  res.json({ base: 'USD', rates: out });
 });
 
 /**
@@ -300,24 +276,19 @@ router.get('/fx', async (_req, res, next) => {
  * conversions) instead of keeping a second, independent 5-minute cache of
  * the same CoinGecko price.
  */
-router.get('/xlm-price', async (_req, res, next) => {
-  try {
-    res.json({ usd: await getXlmUsd() });
-  } catch (err) {
-    next(err);
-  }
+router.get('/xlm-price', async (_req, res) => {
+  res.json({ usd: await getXlmUsd() });
 });
 
 /**
  * GET /payouts/:id — full detail for a single payment (for the detail modal).
  */
-router.get('/:id', async (req, res, next) => {
+router.get('/:id', async (req, res) => {
   const requesterId = req.headers['x-user-id'] as string | undefined;
   const requesterRole = req.headers['x-user-role'] as string | undefined;
 
-  try {
-    const result = await query(
-      `SELECT p.id, p.enterprise_id, p.worker_id, p.amount, p.currency, p.status,
+  const result = await query(
+    `SELECT p.id, p.enterprise_id, p.worker_id, p.amount, p.currency, p.status,
               p.stellar_tx_hash, p.stellar_destination, p.description AS memo,
               p.failure_reason, p.fee_paid_xlm, p.batch_id, p.idempotency_key,
               p.rail, p.provider_reference,
@@ -328,38 +299,35 @@ router.get('/:id', async (req, res, next) => {
          LEFT JOIN users e ON e.id = p.enterprise_id
          LEFT JOIN enterprises comp ON comp.user_id = p.enterprise_id
         WHERE p.id = $1`,
-      [req.params.id],
-    );
-    if (result.rows.length === 0) return res.status(404).json({ error: 'Payment not found' });
+    [req.params.id],
+  );
+  if (result.rows.length === 0) return res.status(404).json({ error: 'Payment not found' });
 
-    const payment = result.rows[0];
-    // Only the company (owner/admin/member) or worker involved can view this payment.
-    let authorized = requesterId === payment.worker_id;
-    if (!authorized && requesterRole === 'enterprise' && requesterId) {
-      const ctx = await resolveCompanyContextOrSelf(requesterId, requesterRole);
-      authorized = !!ctx && ctx.ownerUserId === payment.enterprise_id;
-    }
-    if (!authorized) {
-      return res.status(403).json({ error: 'Not authorized to view this payment' });
-    }
-
-    // Enrich with USD value and (for issued currencies) the FX rate used.
-    const usd = await amountToUsd(payment.currency, Number(payment.amount)).catch(() => 0);
-    let fxRate: number | null = null;
-    if (payment.currency !== 'XLM' && payment.currency !== 'USDC') {
-      const rates = await getUsdRates().catch(() => ({} as Record<string, number>));
-      fxRate = Number(rates[payment.currency]) || null;
-    }
-
-    res.json({
-      ...payment,
-      rail: 'stellar',
-      usd_value: Math.round(usd * 100) / 100,
-      fx_rate: fxRate, // units of `currency` per 1 USD (USDC = 1, XLM = null)
-    });
-  } catch (err) {
-    next(err);
+  const payment = result.rows[0];
+  // Only the company (owner/admin/member) or worker involved can view this payment.
+  let authorized = requesterId === payment.worker_id;
+  if (!authorized && requesterRole === 'enterprise' && requesterId) {
+    const ctx = await resolveCompanyContextOrSelf(requesterId, requesterRole);
+    authorized = !!ctx && ctx.ownerUserId === payment.enterprise_id;
   }
+  if (!authorized) {
+    return res.status(403).json({ error: 'Not authorized to view this payment' });
+  }
+
+  // Enrich with USD value and (for issued currencies) the FX rate used.
+  const usd = await amountToUsd(payment.currency, Number(payment.amount)).catch(() => 0);
+  let fxRate: number | null = null;
+  if (payment.currency !== 'XLM' && payment.currency !== 'USDC') {
+    const rates = await getUsdRates().catch(() => ({} as Record<string, number>));
+    fxRate = Number(rates[payment.currency]) || null;
+  }
+
+  res.json({
+    ...payment,
+    rail: 'stellar',
+    usd_value: Math.round(usd * 100) / 100,
+    fx_rate: fxRate, // units of `currency` per 1 USD (USDC = 1, XLM = null)
+  });
 });
 
 export default router;
