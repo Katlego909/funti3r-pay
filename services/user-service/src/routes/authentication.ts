@@ -18,53 +18,49 @@ const router: RouterType = Router();
  * Body: { email }
  * Returns WebAuthn authentication options.
  */
-const loginStartHandler = async (req: express.Request, res: express.Response, next: express.NextFunction) => {
-  try {
-    const { email, origin } = req.body as { email: string; origin?: string };
-    if (!email) throw new ValidationError('email is required');
+const loginStartHandler = async (req: express.Request, res: express.Response) => {
+  const { email, origin } = req.body as { email: string; origin?: string };
+  if (!email) throw new ValidationError('email is required');
 
-    const clientOrigin = allowedOrigin(origin || req.headers.origin, RP_ORIGINS);
-    if (!clientOrigin) return res.status(400).json({ error: 'Passkeys cannot be used from this site' });
+  const clientOrigin = allowedOrigin(origin || req.headers.origin, RP_ORIGINS);
+  if (!clientOrigin) return res.status(400).json({ error: 'Passkeys cannot be used from this site' });
 
-    const userRow = await query(
-      `SELECT u.id, uc.credential_id, uc.transports
+  const userRow = await query(
+    `SELECT u.id, uc.credential_id, uc.transports
          FROM users u
          JOIN user_credentials uc ON uc.user_id = u.id
         WHERE u.email = $1 AND uc.origin = $2`,
-      [email, clientOrigin],
-    );
-    if (userRow.rows.length === 0) {
-      // Answer exactly as for a real account, naming a credential that cannot exist; the ceremony then fails like a
-      // wrong passkey. Otherwise this endpoint would tell anyone which emails have accounts.
-      const decoyId = decoyCredentialId(email, clientOrigin);
-      const options = await generateAuthenticationOptions({
-        rpID: RP_ID,
-        userVerification: 'required',
-        allowCredentials: [{ id: decoyId, transports: ['internal'] }],
-      });
-      await setJSON(`auth:decoy:${decoyId}`, { challenge: options.challenge }, CHALLENGE_TTL_SEC);
-      return res.json(options);
-    }
-
-    const { id: userId, credential_id, transports } = userRow.rows[0];
-
+    [email, clientOrigin],
+  );
+  if (userRow.rows.length === 0) {
+    // Answer exactly as for a real account, naming a credential that cannot exist; the ceremony then fails like a
+    // wrong passkey. Otherwise this endpoint would tell anyone which emails have accounts.
+    const decoyId = decoyCredentialId(email, clientOrigin);
     const options = await generateAuthenticationOptions({
       rpID: RP_ID,
       userVerification: 'required',
-      allowCredentials: [
-        {
-          id: Buffer.from(credential_id, 'base64').toString('base64url'),
-          transports: transports ?? ['internal'],
-        },
-      ],
+      allowCredentials: [{ id: decoyId, transports: ['internal'] }],
     });
-
-    await setJSON(`auth:${userId}`, { challenge: options.challenge }, CHALLENGE_TTL_SEC);
-
-    res.json(options);
-  } catch (err) {
-    next(err);
+    await setJSON(`auth:decoy:${decoyId}`, { challenge: options.challenge }, CHALLENGE_TTL_SEC);
+    return res.json(options);
   }
+
+  const { id: userId, credential_id, transports } = userRow.rows[0];
+
+  const options = await generateAuthenticationOptions({
+    rpID: RP_ID,
+    userVerification: 'required',
+    allowCredentials: [
+      {
+        id: Buffer.from(credential_id, 'base64').toString('base64url'),
+        transports: transports ?? ['internal'],
+      },
+    ],
+  });
+
+  await setJSON(`auth:${userId}`, { challenge: options.challenge }, CHALLENGE_TTL_SEC);
+
+  res.json(options);
 };
 
 registerAuthRoute(router, 'login/start', loginStartHandler);
@@ -74,75 +70,71 @@ registerAuthRoute(router, 'login/start', loginStartHandler);
  * Body: { email, credential: AuthenticationResponseJSON }
  * Verifies the WebAuthn assertion and returns a JWT.
  */
-const loginFinishHandler = async (req: express.Request, res: express.Response, next: express.NextFunction) => {
-  try {
-    const { email, credential, origin } = req.body as {
-      email: string;
-      credential: Record<string, unknown>;
-      origin?: string;
-    };
-    if (!email || !credential) throw new ValidationError('email and credential are required');
+const loginFinishHandler = async (req: express.Request, res: express.Response) => {
+  const { email, credential, origin } = req.body as {
+    email: string;
+    credential: Record<string, unknown>;
+    origin?: string;
+  };
+  if (!email || !credential) throw new ValidationError('email and credential are required');
 
-    const clientOrigin = allowedOrigin(origin || req.headers.origin, RP_ORIGINS);
-    if (!clientOrigin) return res.status(400).json({ error: 'Passkeys cannot be used from this site' });
+  const clientOrigin = allowedOrigin(origin || req.headers.origin, RP_ORIGINS);
+  if (!clientOrigin) return res.status(400).json({ error: 'Passkeys cannot be used from this site' });
 
-    const userRow = await query(
-      `SELECT u.id, uc.credential_id, uc.public_key, uc.counter, uc.transports
+  const userRow = await query(
+    `SELECT u.id, uc.credential_id, uc.public_key, uc.counter, uc.transports
          FROM users u
          JOIN user_credentials uc ON uc.user_id = u.id
         WHERE u.email = $1 AND uc.origin = $2`,
-      [email, clientOrigin],
-    );
-    // Every outcome below has to look the same whether or not the account exists (see login/start).
-    if (userRow.rows.length === 0) {
-      const decoySession = await getJSON<{ challenge: string }>(`auth:decoy:${decoyCredentialId(email, clientOrigin)}`);
-      if (!decoySession) return res.status(400).json({ error: LOGIN_SESSION_EXPIRED });
-      throw new AuthenticationError('Passkey verification failed');
-    }
-
-    const { id: userId, credential_id, public_key, counter } =
-      userRow.rows[0];
-
-    const session = await getJSON<{ challenge: string }>(`auth:${userId}`);
-    if (!session) {
-      return res.status(400).json({ error: LOGIN_SESSION_EXPIRED });
-    }
-    let verification: Awaited<ReturnType<typeof verifyAuthenticationResponse>>;
-    try {
-      verification = await verifyAuthenticationResponse({
-        response: credential as unknown as Parameters<typeof verifyAuthenticationResponse>[0]['response'],
-        expectedChallenge: session.challenge,
-        expectedOrigin: clientOrigin,
-        expectedRPID: RP_ID,
-        requireUserVerification: false,
-        credential: {
-          id: Buffer.from(credential_id, 'base64').toString('base64url'),
-          publicKey: Buffer.from(public_key, 'base64'),
-          counter,
-        },
-      });
-    } catch (verifyErr) {
-      // The library throws plain Errors for a wrong credential, challenge or origin: all the same "wrong passkey" to
-      // the caller (a 500 here would also tell a real account from a decoy).
-      logger.warn('login/finish: WebAuthn verification threw', { email, error: String(verifyErr) });
-      throw new AuthenticationError('Passkey verification failed');
-    }
-
-    if (!verification.verified) throw new AuthenticationError('Passkey verification failed');
-
-    // Update this passkey's signature counter (replay-attack prevention) — only this origin's: the user's passkeys on
-    // other origins keep their own counters.
-    await query(
-      'UPDATE user_credentials SET counter = $1 WHERE user_id = $2 AND origin = $3',
-      [verification.authenticationInfo.newCounter, userId, clientOrigin],
-    );
-
-    await deleteKey(`auth:${userId}`);
-
-    res.json(await issueSession(res, userId)); // refuses a suspended or closed account
-  } catch (err) {
-    next(err);
+    [email, clientOrigin],
+  );
+  // Every outcome below has to look the same whether or not the account exists (see login/start).
+  if (userRow.rows.length === 0) {
+    const decoySession = await getJSON<{ challenge: string }>(`auth:decoy:${decoyCredentialId(email, clientOrigin)}`);
+    if (!decoySession) return res.status(400).json({ error: LOGIN_SESSION_EXPIRED });
+    throw new AuthenticationError('Passkey verification failed');
   }
+
+  const { id: userId, credential_id, public_key, counter } =
+    userRow.rows[0];
+
+  const session = await getJSON<{ challenge: string }>(`auth:${userId}`);
+  if (!session) {
+    return res.status(400).json({ error: LOGIN_SESSION_EXPIRED });
+  }
+  let verification: Awaited<ReturnType<typeof verifyAuthenticationResponse>>;
+  try {
+    verification = await verifyAuthenticationResponse({
+      response: credential as unknown as Parameters<typeof verifyAuthenticationResponse>[0]['response'],
+      expectedChallenge: session.challenge,
+      expectedOrigin: clientOrigin,
+      expectedRPID: RP_ID,
+      requireUserVerification: false,
+      credential: {
+        id: Buffer.from(credential_id, 'base64').toString('base64url'),
+        publicKey: Buffer.from(public_key, 'base64'),
+        counter,
+      },
+    });
+  } catch (verifyErr) {
+    // The library throws plain Errors for a wrong credential, challenge or origin: all the same "wrong passkey" to
+    // the caller (a 500 here would also tell a real account from a decoy).
+    logger.warn('login/finish: WebAuthn verification threw', { email, error: String(verifyErr) });
+    throw new AuthenticationError('Passkey verification failed');
+  }
+
+  if (!verification.verified) throw new AuthenticationError('Passkey verification failed');
+
+  // Update this passkey's signature counter (replay-attack prevention) — only this origin's: the user's passkeys on
+  // other origins keep their own counters.
+  await query(
+    'UPDATE user_credentials SET counter = $1 WHERE user_id = $2 AND origin = $3',
+    [verification.authenticationInfo.newCounter, userId, clientOrigin],
+  );
+
+  await deleteKey(`auth:${userId}`);
+
+  res.json(await issueSession(res, userId)); // refuses a suspended or closed account
 };
 
 registerAuthRoute(router, 'login/finish', loginFinishHandler);
@@ -155,7 +147,7 @@ registerAuthRoute(router, 'login/finish', loginFinishHandler);
  * Exists so local testing doesn't require re-registering a passkey every time
  * (passkeys are device/browser/origin-scoped and wiped on DB resets).
  */
-const devLoginHandler = async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+const devLoginHandler = async (req: express.Request, res: express.Response) => {
   if (process.env.NODE_ENV === 'production' || process.env.ENABLE_DEV_LOGIN !== 'true') {
     return res.status(404).json({ error: 'Not found' });
   }
@@ -171,7 +163,7 @@ const devLoginHandler = async (req: express.Request, res: express.Response, next
     res.json(signedIn);
   } catch (err) {
     if (err instanceof NotFoundError) return res.status(404).json({ error: 'No account with that email' });
-    next(err);
+    throw err;
   }
 };
 
@@ -183,23 +175,19 @@ router.post('/api/auth/dev-login', devLoginHandler);
  * POST /auth/refresh
  * Uses the httpOnly refresh_token cookie to issue a new access token.
  */
-const refreshHandler = async (req: express.Request, res: express.Response, next: express.NextFunction) => {
-  try {
-    const token: string | undefined = req.cookies?.refresh_token;
-    if (!token) throw new AuthenticationError('No refresh token');
+const refreshHandler = async (req: express.Request, res: express.Response) => {
+  const token: string | undefined = req.cookies?.refresh_token;
+  if (!token) throw new AuthenticationError('No refresh token');
 
-    const session = await getJSON<{ userId: string }>(`refresh:${hashRefreshToken(token)}`);
-    if (!session) throw new AuthenticationError('Refresh token expired or invalid');
+  const session = await getJSON<{ userId: string }>(`refresh:${hashRefreshToken(token)}`);
+  if (!session) throw new AuthenticationError('Refresh token expired or invalid');
 
-    // Rotate: the old token is spent whatever happens next. The new session is minted from the database, so a role
-    // change (an admin granted or revoked), a suspension or a closure takes effect at the next refresh, within one
-    // access-token lifetime (15 minutes), on every device.
-    await deleteKey(`refresh:${hashRefreshToken(token)}`);
-    // Who the session belongs to, not just a token: the apps keep showing (and checking) the account the server has.
-    res.json(await issueSession(res, session.userId));
-  } catch (err) {
-    next(err);
-  }
+  // Rotate: the old token is spent whatever happens next. The new session is minted from the database, so a role
+  // change (an admin granted or revoked), a suspension or a closure takes effect at the next refresh, within one
+  // access-token lifetime (15 minutes), on every device.
+  await deleteKey(`refresh:${hashRefreshToken(token)}`);
+  // Who the session belongs to, not just a token: the apps keep showing (and checking) the account the server has.
+  res.json(await issueSession(res, session.userId));
 };
 
 registerAuthRoute(router, 'refresh', refreshHandler);

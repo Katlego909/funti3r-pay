@@ -43,51 +43,47 @@ async function fundTestnetEmployer(publicKey: string): Promise<void> {
  * Body: { email, role }
  * Returns WebAuthn registration options and stores the challenge in Redis.
  */
-const registerStartHandler = async (req: express.Request, res: express.Response, next: express.NextFunction) => {
-  try {
-    const { email } = req.body;
-    // Anyone may sign up as an employer or a worker, never as a platform admin (granted by hand: scripts/grant-admin.ts).
-    const role = selfRegisterRole(req.body?.role);
+const registerStartHandler = async (req: express.Request, res: express.Response) => {
+  const { email } = req.body;
+  // Anyone may sign up as an employer or a worker, never as a platform admin (granted by hand: scripts/grant-admin.ts).
+  const role = selfRegisterRole(req.body?.role);
 
-    if (!email) {
-      return res.status(400).json({ error: 'Email is required' });
-    }
-    if (!role) {
-      return res.status(400).json({ error: 'Role must be enterprise or worker' });
-    }
-
-    const options = await generateRegistrationOptions({
-      rpName: RP_NAME,
-      rpID: RP_ID,
-      userName: email,
-      // A fresh random WebAuthn user handle per registration attempt — deriving
-      // it from the email local-part let two different accounts sharing a
-      // local-part (e.g. john@companyA.com vs john@companyB.com) collide on
-      // the same platform authenticator's resident-credential slot. Login
-      // looks credentials up by credential_id, never by this handle, so it
-      // doesn't need to be reproducible.
-      userID: new Uint8Array(randomBytes(32)),
-      userDisplayName: email.split('@')[0] || 'User',
-      attestationType: 'none',
-      authenticatorSelection: {
-        // Only platform authenticators: Windows Hello, Touch ID, etc
-        authenticatorAttachment: 'platform',
-        residentKey: 'preferred',
-        userVerification: 'required',
-      },
-      supportedAlgorithmIDs: [-7, -257], // ES256, RS256 (ES256 is best for platform authenticators)
-    });
-
-    // Store the challenge for verification during register/finish
-    await setJSON(`reg:${email}`, { challenge: options.challenge, role }, CHALLENGE_TTL_SEC);
-
-    logger.info('register/start: options generated', { email });
-
-    // Return the FULL options object as-is
-    res.status(200).json(options);
-  } catch (err) {
-    next(err);
+  if (!email) {
+    return res.status(400).json({ error: 'Email is required' });
   }
+  if (!role) {
+    return res.status(400).json({ error: 'Role must be enterprise or worker' });
+  }
+
+  const options = await generateRegistrationOptions({
+    rpName: RP_NAME,
+    rpID: RP_ID,
+    userName: email,
+    // A fresh random WebAuthn user handle per registration attempt — deriving
+    // it from the email local-part let two different accounts sharing a
+    // local-part (e.g. john@companyA.com vs john@companyB.com) collide on
+    // the same platform authenticator's resident-credential slot. Login
+    // looks credentials up by credential_id, never by this handle, so it
+    // doesn't need to be reproducible.
+    userID: new Uint8Array(randomBytes(32)),
+    userDisplayName: email.split('@')[0] || 'User',
+    attestationType: 'none',
+    authenticatorSelection: {
+      // Only platform authenticators: Windows Hello, Touch ID, etc
+      authenticatorAttachment: 'platform',
+      residentKey: 'preferred',
+      userVerification: 'required',
+    },
+    supportedAlgorithmIDs: [-7, -257], // ES256, RS256 (ES256 is best for platform authenticators)
+  });
+
+  // Store the challenge for verification during register/finish
+  await setJSON(`reg:${email}`, { challenge: options.challenge, role }, CHALLENGE_TTL_SEC);
+
+  logger.info('register/start: options generated', { email });
+
+  // Return the FULL options object as-is
+  res.status(200).json(options);
 };
 
 registerAuthRoute(router, 'register/start', registerStartHandler);
@@ -98,7 +94,7 @@ registerAuthRoute(router, 'register/start', registerStartHandler);
  * Verifies the WebAuthn credential, creates the user with a classic
  * Stellar account, and returns a JWT.
  */
-const registerFinishHandler = async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+const registerFinishHandler = async (req: express.Request, res: express.Response) => {
   try {
     const { email, credential, origin, inviteToken, companyInviteToken } = req.body as {
       email: string;
@@ -258,7 +254,7 @@ const registerFinishHandler = async (req: express.Request, res: express.Response
     });
   } catch (err) {
     if ((err as { code?: unknown })?.code === '23505') return res.status(409).json({ error: 'Email already registered' });
-    next(err);
+    throw err;
   }
 };
 
