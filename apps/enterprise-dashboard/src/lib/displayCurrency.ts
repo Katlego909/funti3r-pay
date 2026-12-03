@@ -30,7 +30,7 @@ const SYMBOLS: Record<string, string> = {
 /** Currencies with no meaningful minor unit. */
 const WHOLE_UNITS = new Set(['UGX']);
 
-const isDollar = (code: string) => code === 'USD' || code === 'USDC';
+const isDollar = (code: string): boolean => code === 'USD' || code === 'USDC';
 
 /** Display code for a stored preference: `USDC` is dollars, so it displays as `USD`. */
 export function normalizeDisplayCode(code: string | null | undefined): string {
@@ -65,14 +65,14 @@ export function makeDisplayCurrency(opts: {
   const gap = symbol.length > 1 ? ' ' : '';
   const fractionDigits = WHOLE_UNITS.has(code) ? 0 : 2;
 
-  const formatValue = (value: number) => {
+  const formatValue = (value: number): string => {
     const text = Math.abs(value).toLocaleString('en-US', {
       minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits,
     });
     return `${value < 0 ? '-' : ''}${symbol}${gap}${text}`;
   };
 
-  const convert = (amount: number, from: string) => {
+  const convert = (amount: number, from: string): number | null => {
     const usd = toUsd(amount, from, xlmUsd, rates);
     return usd === null ? null : usd * perUsd;
   };

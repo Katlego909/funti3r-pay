@@ -17,7 +17,7 @@ const DEBOUNCE_MS = 280;
  * The top bar's search box, shared by every app: ⌘K / Ctrl+K focuses it, Escape and a click outside close it, and the
  * dropdown shows whatever results the app renders for the query.
  */
-export default function SearchBox({ placeholder, onQuery, onSubmit, children }: SearchBoxProps) {
+export default function SearchBox({ placeholder, onQuery, onSubmit, children }: SearchBoxProps): JSX.Element {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -31,7 +31,7 @@ export default function SearchBox({ placeholder, onQuery, onSubmit, children }: 
   }, [query]);
 
   useEffect(() => {
-    function onKey(e: KeyboardEvent) {
+    function onKey(e: KeyboardEvent): void {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
         inputRef.current?.focus();
@@ -42,7 +42,7 @@ export default function SearchBox({ placeholder, onQuery, onSubmit, children }: 
         inputRef.current?.blur();
       }
     }
-    function onClickOutside(e: MouseEvent) {
+    function onClickOutside(e: MouseEvent): void {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) setOpen(false);
     }
     window.addEventListener('keydown', onKey);
@@ -53,7 +53,7 @@ export default function SearchBox({ placeholder, onQuery, onSubmit, children }: 
     };
   }, []);
 
-  const close = () => { setOpen(false); setQuery(''); };
+  const close = (): void => { setOpen(false); setQuery(''); };
 
   return (
     <div className="global-search" ref={containerRef}>

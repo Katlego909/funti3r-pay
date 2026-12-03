@@ -1,5 +1,5 @@
 /** Country flag mark, used for local-currency codes. */
-export function Flag({ cc, size = 22 }: { cc: string; size?: number }) {
+export function Flag({ cc, size = 22 }: { cc: string; size?: number }): JSX.Element {
   return (
     <img
       src={`https://flagcdn.com/${cc}.svg`}
@@ -13,7 +13,7 @@ export function Flag({ cc, size = 22 }: { cc: string; size?: number }) {
 }
 
 /** USDC coin mark. */
-export function UsdcMark({ size = 22 }: { size?: number }) {
+export function UsdcMark({ size = 22 }: { size?: number }): JSX.Element {
   return (
     <svg
       width={size}
@@ -40,7 +40,7 @@ export function UsdcMark({ size = 22 }: { size?: number }) {
 }
 
 /** XLM coin mark. */
-export function XlmMark({ size = 22 }: { size?: number }) {
+export function XlmMark({ size = 22 }: { size?: number }): JSX.Element {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden style={{ display: 'block', borderRadius: '50%' }}>
       <circle cx="16" cy="16" r="16" fill="#000000" />
@@ -57,7 +57,7 @@ export const CURRENCY_FLAG_CC: Record<string, string> = {
 };
 
 /** Resolves the right mark (coin, XLM, or country flag) for a currency code. */
-export function CurrencyIcon({ code, size = 22 }: { code: string; size?: number }) {
+export function CurrencyIcon({ code, size = 22 }: { code: string; size?: number }): JSX.Element | null {
   const c = code.toUpperCase();
   if (c === 'USDC') return <UsdcMark size={size} />;
   if (c === 'XLM') return <XlmMark size={size} />;

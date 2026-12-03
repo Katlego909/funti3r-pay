@@ -1,4 +1,4 @@
-import { Pool, PoolClient, QueryResultRow } from 'pg';
+import { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { createLogger } from '@funti3r/shared-utils';
 
 const logger = createLogger('Database:PostgreSQL');
@@ -59,7 +59,10 @@ export async function closePostgres(): Promise<void> {
   }
 }
 
-export async function query<T extends QueryResultRow = any>(sql: string, params?: unknown[]) {
+/** The result of a query, as far as callers that only read rows need it; also what tests and injected `query` functions return. */
+export interface Rows { rows: QueryResultRow[] }
+
+export async function query<T extends QueryResultRow = QueryResultRow>(sql: string, params?: unknown[]): Promise<QueryResult<T>> {
   const db = await getPostgres();
   return db.query<T>(sql, params);
 }

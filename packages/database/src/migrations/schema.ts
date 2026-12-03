@@ -13,7 +13,7 @@ const logger = createLogger('Database:Migrations');
 // the _migrations insert, it keeps crashing on every restart.
 const MIGRATION_LOCK_KEY = 847_291_003;
 
-export async function runInitialMigrations(migrationsDir?: string) {
+export async function runInitialMigrations(migrationsDir?: string): Promise<void> {
   if (!migrationsDir) {
     logger.info('No migrations directory provided — skipping migrations');
     return;
@@ -25,7 +25,7 @@ export async function runInitialMigrations(migrationsDir?: string) {
   // A migration that has to skip a change (data in the way) says so with RAISE WARNING; without this nobody would
   // ever see it. Plain NOTICEs ("index does not exist, skipping") are left out.
   let currentFile: string | undefined;
-  const onNotice = (msg: { severity?: string; message?: string }) => {
+  const onNotice = (msg: { severity?: string; message?: string }): void => {
     if (msg.severity === 'WARNING') logger.warn('Migration warning', { file: currentFile, message: msg.message });
   };
   client.on('notice', onNotice);

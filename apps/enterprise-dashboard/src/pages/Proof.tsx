@@ -29,7 +29,7 @@ const mono = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fon
 const card = { background: 'white', border: '1px solid #e5e7eb', borderRadius: 12, padding: '20px 24px', marginBottom: 24 };
 const link = { color: '#2563eb' };
 
-function TxLink({ hash }: { hash: string }) {
+function TxLink({ hash }: { hash: string }): JSX.Element {
   return (
     <a href={`${EXPLORER}/tx/${hash}`} target="_blank" rel="noreferrer" style={{ ...mono, ...link }}>
       {hash}
@@ -37,7 +37,7 @@ function TxLink({ hash }: { hash: string }) {
   );
 }
 
-export default function Proof() {
+export default function Proof(): JSX.Element {
   useEffect(() => { window.scrollTo(0, 0); }, []);
 
   return (

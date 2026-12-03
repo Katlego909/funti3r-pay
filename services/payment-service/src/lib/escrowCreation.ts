@@ -11,7 +11,7 @@
  * escrows table therefore only ever holds escrows that exist on chain, and no funded escrow can go unrecorded.
  */
 import crypto from 'node:crypto';
-import { query, transaction, notify } from '@funti3r/database';
+import { isUniqueViolation, query, transaction, notify } from '@funti3r/database';
 import { AppError, createLogger } from '@funti3r/shared-utils';
 import { contractCallOutcome } from './escrow.js';
 import type { OnSigned } from './stellar.js';
@@ -90,8 +90,8 @@ export async function beginEscrowCreation(r: CreationRequest): Promise<BeginResu
         r.idempotencyKey ?? null, r.idempotencyKey ? hash : null, r.tokenCode],
     );
     return { kind: 'new', creationId: ins.rows[0].id };
-  } catch (err: any) {
-    if (err?.code === '23505' && r.idempotencyKey) return { kind: 'in_progress' }; // lost the race to an identical request
+  } catch (err) {
+    if (isUniqueViolation(err) && r.idempotencyKey) return { kind: 'in_progress' }; // lost the race to an identical request
     throw err;
   }
 }

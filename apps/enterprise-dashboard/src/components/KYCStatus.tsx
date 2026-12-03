@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useAuthStore, api, apiErrorMessage } from '@funti3r/web-core';
+import { useAuthStore, api, apiErrorMessage, apiErrorStatus } from '@funti3r/web-core';
 import { StatusBadge } from '@funti3r/ui';
 
 interface KYCStatusData {
@@ -17,7 +17,7 @@ const BADGES: Record<string, ['completed' | 'failed' | 'pending', string]> = {
   pending: ['pending', 'KYC pending review'],
 };
 
-export function KYCStatus({ onStatusChange }: { onStatusChange?: (status: KYCStatusData['status'] | null) => void }) {
+export function KYCStatus({ onStatusChange }: { onStatusChange?: (status: KYCStatusData['status'] | null) => void }): JSX.Element {
   const { user } = useAuthStore();
   const [status, setStatus] = useState<KYCStatusData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -40,7 +40,7 @@ export function KYCStatus({ onStatusChange }: { onStatusChange?: (status: KYCSta
     return () => clearInterval(interval);
   }, [user?.userId, pollMs]);
 
-  const fetchKYCStatus = async () => {
+  const fetchKYCStatus = async (): Promise<void> => {
     try {
       if (!user?.userId) return;
 
@@ -48,9 +48,9 @@ export function KYCStatus({ onStatusChange }: { onStatusChange?: (status: KYCSta
       setStatus(data);
       onStatusChange?.(data.status);
       setError('');
-    } catch (err: any) {
+    } catch (err) {
       // 404 simply means no submission yet (when auto-approve is off).
-      if (err?.response?.status === 404) {
+      if (apiErrorStatus(err) === 404) {
         setStatus(null);
         onStatusChange?.(null);
       } else {

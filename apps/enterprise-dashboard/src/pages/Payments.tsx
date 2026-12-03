@@ -14,7 +14,7 @@ import { EXPLORER } from '@funti3r/ui';
 interface WorkerOption { id: string; email: string; preferred_currency?: string; stellar_public_key?: string }
 interface BatchRow { workerId: string; amountUsd: string }
 
-export default function Payments() {
+export default function Payments(): JSX.Element {
   const dc = useDisplayCurrency();
   const user = useAuthStore((s) => s.user);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -65,7 +65,7 @@ export default function Payments() {
 
   const PAGE = 15;
 
-  function loadPayments() {
+  function loadPayments(): void {
     if (!user) return;
     setLoading(true);
     setFailure(null);
@@ -114,7 +114,7 @@ export default function Payments() {
     ? `${(Number(amount) * fxRate).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${payCurrency}`
     : '';
 
-  async function handleSend(e: FormEvent) {
+  async function handleSend(e: FormEvent): Promise<void> {
     e.preventDefault();
     setSubmitting(true);
     if (!sendKeyRef.current) sendKeyRef.current = crypto.randomUUID();
@@ -140,7 +140,7 @@ export default function Payments() {
       setAmount('');
       setMemo('');
       loadPayments();
-    } catch (err: any) {
+    } catch (err) {
       if (isFinalPayoutError(err)) sendKeyRef.current = null;
       toast.error(apiErrorMessage(err, 'Payment failed'));
     } finally {
@@ -148,11 +148,11 @@ export default function Payments() {
     }
   }
 
-  function updateBatchRow(i: number, patch: Partial<BatchRow>) {
+  function updateBatchRow(i: number, patch: Partial<BatchRow>): void {
     setBatchRows((rows) => rows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
   }
 
-  async function handleSendBatch(e: FormEvent) {
+  async function handleSendBatch(e: FormEvent): Promise<void> {
     e.preventDefault();
     setBatchResult(null);
     const items = batchRows
@@ -177,7 +177,7 @@ export default function Payments() {
       } else {
         toast.warning(`Batch ${result.status} — ${result.completedCount} sent, ${result.submittedCount} confirming, ${result.failedCount} failed`);
       }
-    } catch (err: any) {
+    } catch (err) {
       if (isFinalPayoutError(err)) batchKeyRef.current = null;
       toast.error(apiErrorMessage(err, 'Batch failed'));
     } finally {
@@ -185,7 +185,7 @@ export default function Payments() {
     }
   }
 
-  const workerEmail = (id: string) => workers.find((w) => w.id === id)?.email ?? id.slice(0, 8);
+  const workerEmail = (id: string): string => workers.find((w) => w.id === id)?.email ?? id.slice(0, 8);
 
   return (
     <div className="dashboard">

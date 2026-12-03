@@ -36,13 +36,13 @@ const AFRICAN_COUNTRIES = new Set([
   'NG', 'RW', 'ST', 'SN', 'SC', 'SL', 'SO', 'ZA', 'SS', 'SD', 'TZ', 'TG', 'TN', 'UG', 'ZM', 'ZW',
 ]);
 
-const byName = (a: string, b: string) => COUNTRY_MAP[a].localeCompare(COUNTRY_MAP[b]);
+const byName = (a: string, b: string): number => COUNTRY_MAP[a].localeCompare(COUNTRY_MAP[b]);
 const ALL_CODES = Object.keys(COUNTRY_MAP);
 export const AFRICA_OPTIONS = ALL_CODES.filter((c) => AFRICAN_COUNTRIES.has(c)).sort(byName);
 export const OTHER_OPTIONS = ALL_CODES.filter((c) => !AFRICAN_COUNTRIES.has(c)).sort(byName);
 
 /** Lower-case, accent-free text so "cote" finds "Côte d'Ivoire". */
-const plain = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, '');
+const plain = (v: string): string => v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, '');
 
 /**
  * Country codes matching what the person typed, African countries first. A name matches when it starts with the

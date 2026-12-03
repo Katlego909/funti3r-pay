@@ -24,28 +24,28 @@ interface InviteLinkModalProps {
 export default function InviteLinkModal({
   open, onClose, title, description, emailLabel, emailPlaceholder, extraFields, onSubmit,
   errorFallback = 'Failed to create invite',
-}: InviteLinkModalProps) {
+}: InviteLinkModalProps): JSX.Element {
   const [email, setEmail] = useState('');
   const [link, setLink] = useState('');
   const [sending, setSending] = useState(false);
 
-  function reset() {
+  function reset(): void {
     setEmail('');
     setLink('');
   }
 
-  function close() {
+  function close(): void {
     reset();
     onClose();
   }
 
-  async function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent): Promise<void> {
     e.preventDefault();
     setSending(true);
     setLink('');
     try {
       setLink(await onSubmit(email));
-    } catch (err: any) {
+    } catch (err) {
       toast.error(apiErrorMessage(err, errorFallback));
     } finally {
       setSending(false);

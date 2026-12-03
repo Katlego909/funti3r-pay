@@ -147,7 +147,7 @@ const sections = [
   },
 ];
 
-export default function Compliance() {
+export default function Compliance(): JSX.Element {
   return (
     <>
       <Helmet>

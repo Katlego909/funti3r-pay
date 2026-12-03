@@ -1,7 +1,7 @@
 import type { Row } from '../api';
 import { money, short } from '../format';
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /**
  * An audit event in words: what happened, the reason given (if any) and the transaction it produced (if any). Ids

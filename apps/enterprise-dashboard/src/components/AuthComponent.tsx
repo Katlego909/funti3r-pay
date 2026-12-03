@@ -1,19 +1,18 @@
 import { useState } from 'react';
 import { registerPasskey } from '@funti3r/web-core';
 
-export function AuthComponent() {
+export function AuthComponent(): JSX.Element {
   const [status, setStatus] = useState<string>('Ready');
   const [email, setEmail] = useState<string>('');
 
-  const handleRegister = async () => {
+  const handleRegister = async (): Promise<void> => {
     if (!email) {
       setStatus('Please enter an email');
       return;
     }
     setStatus('Registering...');
     try {
-      const result = await registerPasskey(email);
-      console.log('Registration successful:', result);
+      await registerPasskey(email);
       setStatus('Registered successfully!');
     } catch (e) {
       console.error(e);

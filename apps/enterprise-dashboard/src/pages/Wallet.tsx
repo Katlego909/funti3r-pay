@@ -25,23 +25,12 @@ import WorkerMilestonesTable from '../components/WorkerMilestonesTable.js';
 import { useDisplayCurrency } from '../hooks/useDisplayCurrency.js';
 import { EXPLORER } from '@funti3r/ui';
 
-interface WalletBalance {
-  asset_type: string;
-  asset_code?: string;
-  balance: string;
-}
+import type { WalletBalance, WalletResponse } from '../api/wallets.js';
 
-interface WalletInfo {
-  userId: string;
-  walletType: string;
-  address?: string | null;
-  balances?: WalletBalance[];
-}
-
-export default function Wallet() {
+export default function Wallet(): JSX.Element {
   const { user } = useAuthStore();
   const userId = user?.userId;
-  const [walletInfo, setWalletInfo] = useState<WalletInfo | null>(null);
+  const [walletInfo, setWalletInfo] = useState<WalletResponse | null>(null);
   const [balances, setBalances] = useState<WalletBalance[]>([]);
   // One currency for this viewer (their preferred currency): no per-asset lists.
   const dc = useDisplayCurrency();
@@ -63,11 +52,11 @@ export default function Wallet() {
   const [cashouts, setCashouts] = useState<WalletCashout[]>([]);
   const [submitFor, setSubmitFor] = useState<{ escrowId: string; idx: number; title: string; previousReason?: string } | null>(null);
 
-  function loadEscrows() {
+  function loadEscrows(): void {
     listEscrows().then(setEscrows).catch((err) => toast.error(apiErrorMessage(err, 'Failed to load your milestones')));
   }
 
-  function loadCashouts() {
+  function loadCashouts(): void {
     listWalletCashouts().then(setCashouts).catch((err) => toast.error(apiErrorMessage(err, 'Failed to load your cash-outs')));
   }
 
@@ -85,41 +74,41 @@ export default function Wallet() {
     getCashoutOptions().then((o) => setMoneygramOn(o.moneygram)).catch(() => {});
   }, [userId]);
 
-  async function handleClaim(escrowId: string, idx: number) {
+  async function handleClaim(escrowId: string, idx: number): Promise<void> {
     setClaiming(`${escrowId}:${idx}`);
     try {
       const txHash = await claimMilestone(escrowId, idx);
       toast.success(`Milestone claimed — funds are in your wallet (${txHash.slice(0, 8)}…)`);
       loadEscrows();
       fetchWallet();
-    } catch (err: any) {
+    } catch (err) {
       toast.error(apiErrorMessage(err, 'Failed to claim milestone'));
     } finally {
       setClaiming(null);
     }
   }
 
-  async function changePreferred(code: string) {
+  async function changePreferred(code: string): Promise<void> {
     setSavingPref(true);
     try {
       const saved = await setPreferredCurrency(code);
       setPreferred(saved);
       toast.success('Payout currency updated');
-    } catch (err: any) {
+    } catch (err) {
       toast.error(apiErrorMessage(err, 'Failed to update payout currency'));
     } finally {
       setSavingPref(false);
     }
   }
 
-  const fetchWallet = async () => {
+  const fetchWallet = async (): Promise<void> => {
     try {
       if (!userId) return;
       setFailure(null);
-      const { data } = await api.get<WalletInfo>(`/wallets/${userId}`);
+      const { data } = await api.get<WalletResponse>(`/wallets/${userId}`);
       setWalletInfo(data);
       setBalances(Array.isArray(data.balances) ? data.balances : []);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Failed to fetch wallet:', err);
       setFailure({ message: apiErrorMessage(err, 'Failed to load your wallet'), kind: apiErrorKind(err) });
     } finally {

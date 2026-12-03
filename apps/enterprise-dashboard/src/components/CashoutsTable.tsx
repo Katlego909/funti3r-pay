@@ -12,14 +12,14 @@ const STATUS: Record<WalletCashout['status'], ['completed' | 'failed' | 'pending
   failed: ['failed', 'Failed'],
 };
 
-const fmtDate = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const num = (v: string | number) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 });
+const fmtDate = (iso: string): string => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const num = (v: string | number): string => Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 /**
  * Every MoneyGram cash-out from the worker's wallet: what the recipient collects and the
  * reference they quote at the pickup location. Select a row for the step-by-step receipt.
  */
-export default function CashoutsTable({ cashouts }: { cashouts: WalletCashout[] }) {
+export default function CashoutsTable({ cashouts }: { cashouts: WalletCashout[] }): JSX.Element | null {
   const [open, setOpen] = useState<WalletCashout | null>(null);
   if (!cashouts.length) return null;
 

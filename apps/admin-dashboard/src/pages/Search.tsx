@@ -14,7 +14,7 @@ const TX_HASH = /^[0-9a-f]{64}$/i;
  * One box for everything: accounts and companies (email, name, id, Stellar address) from the directory, and payments
  * and escrows (by their id, a transaction hash, or an account id) from the money views.
  */
-export default function Search() {
+export default function Search(): JSX.Element {
   const drawers = useDrawers();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -32,7 +32,7 @@ export default function Search() {
     return { ...directory, payments: payments?.payments ?? [], escrows: escrows?.escrows ?? [] };
   }, [q]);
 
-  function submit(e: FormEvent) {
+  function submit(e: FormEvent): void {
     e.preventDefault();
     navigate(`/search?q=${encodeURIComponent(draft.trim())}`);
   }

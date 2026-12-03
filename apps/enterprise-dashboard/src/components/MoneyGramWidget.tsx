@@ -22,7 +22,7 @@ interface Props {
   onLoaded?: () => void;
 }
 
-const isMoneyGramHost = (u: URL) =>
+const isMoneyGramHost = (u: URL): boolean =>
   u.protocol === 'https:' && (u.hostname === 'moneygram.com' || u.hostname.endsWith('.moneygram.com'));
 
 /**
@@ -32,7 +32,7 @@ const isMoneyGramHost = (u: URL) =>
  * Written against MoneyGram's SDK rather than loading it, so no remote script runs in
  * our page. Messages are only trusted from the widget's own origin AND its own frame.
  */
-export default function MoneyGramWidget({ widgetUrl, sessionToken, walletAddress, onDeposit, onComplete, onClose, onError, onLoaded }: Props) {
+export default function MoneyGramWidget({ widgetUrl, sessionToken, walletAddress, onDeposit, onComplete, onClose, onError, onLoaded }: Props): JSX.Element {
   const frame = useRef<HTMLIFrameElement>(null);
   const latest = useRef({ onDeposit, onComplete, onClose, onError });
   latest.current = { onDeposit, onComplete, onClose, onError };
@@ -54,14 +54,14 @@ export default function MoneyGramWidget({ widgetUrl, sessionToken, walletAddress
     const iframe = frame.current;
     if (!iframe || !parsed) return;
     const { origin } = parsed;
-    const send = (type: string, payload?: unknown) => iframe.contentWindow?.postMessage({ type, payload }, origin);
+    const send = (type: string, payload?: unknown): void | undefined => iframe.contentWindow?.postMessage({ type, payload }, origin);
 
     // The widget may repeat the deposit request; pay once and answer repeats with the same hash.
     let inflight: Promise<string> | null = null;
 
-    const onMessage = (e: MessageEvent) => {
+    const onMessage = (e: MessageEvent): void => {
       if (e.origin !== origin || e.source !== iframe.contentWindow) return;
-      const ev = e.data as { type?: string; payload?: any } | undefined;
+      const ev = e.data as { type?: string; payload?: unknown } | undefined;
       if (!ev?.type?.startsWith('RAMPS_')) return;
 
       switch (ev.type) {
@@ -89,14 +89,16 @@ export default function MoneyGramWidget({ widgetUrl, sessionToken, walletAddress
         case 'RAMPS_TRANSACTION_COMPLETE':
           latest.current.onComplete?.();
           break;
-        case 'RAMPS_TRANSACTION_FAILED':
-          latest.current.onError?.(String(ev.payload?.message ?? ev.payload?.error ?? 'MoneyGram could not complete this transaction'));
+        case 'RAMPS_TRANSACTION_FAILED': {
+          const p = ev.payload as { message?: unknown; error?: unknown } | undefined;
+          latest.current.onError?.(String(p?.message ?? p?.error ?? 'MoneyGram could not complete this transaction'));
           break;
+        }
         case 'RAMPS_CLOSE':
           latest.current.onClose?.();
           break;
         case 'RAMPS_OPEN_URL': {
-          const url = String(ev.payload?.url ?? '');
+          const url = String((ev.payload as { url?: unknown } | undefined)?.url ?? '');
           if (url.startsWith('https://')) window.open(url, '_blank', 'noopener,noreferrer');
           break;
         }

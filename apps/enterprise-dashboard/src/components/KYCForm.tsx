@@ -82,7 +82,7 @@ function isStepValid(step: number, data: KYCFormData): boolean {
   }
 }
 
-export function KYCForm({ onSubmitSuccess }: KYCFormProps) {
+export function KYCForm({ onSubmitSuccess }: KYCFormProps): JSX.Element {
   const { user } = useAuthStore();
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -129,7 +129,7 @@ export function KYCForm({ onSubmitSuccess }: KYCFormProps) {
     section: keyof KYCFormData,
     field: string,
     value: string,
-  ) => {
+  ): void => {
     setFormData((prev) => ({
       ...prev,
       [section]: {
@@ -141,7 +141,7 @@ export function KYCForm({ onSubmitSuccess }: KYCFormProps) {
 
   const stepValid = isStepValid(currentStep, formData);
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (): Promise<void> => {
     if (!user?.userId) {
       setError('You must be logged in to submit KYC');
       return;
@@ -162,7 +162,7 @@ export function KYCForm({ onSubmitSuccess }: KYCFormProps) {
 
       setSuccess(true);
       if (onSubmitSuccess) onSubmitSuccess();
-    } catch (err: any) {
+    } catch (err) {
       setError(apiErrorMessage(err, 'Failed to submit KYC'));
     } finally {
       setLoading(false);

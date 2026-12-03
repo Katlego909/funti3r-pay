@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { registerPasskey, api, useAuthStore } from '@funti3r/web-core';
 import type { UserType as Role } from '../types.js';
 
-export default function Register() {
+export default function Register(): JSX.Element {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const setSession = useAuthStore((s) => s.setSession);
@@ -48,7 +48,7 @@ export default function Register() {
       .catch(() => setTeamInviteValid(false));
   }, [teamInviteToken]);
 
-  async function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent): Promise<void> {
     e.preventDefault();
     setLoading(true);
     setStep('passkey');

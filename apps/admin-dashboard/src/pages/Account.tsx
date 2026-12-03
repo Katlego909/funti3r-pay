@@ -25,7 +25,7 @@ const orNull = async <T,>(read: Promise<T>): Promise<T | null> => {
  * One account whole, the core support view: who they are and their status, their company ties, wallet and balances,
  * KYC, every payment / escrow / cash-out with why it failed, and what admins have done to the account.
  */
-export default function AccountPage() {
+export default function AccountPage(): JSX.Element {
   const { id = '' } = useParams();
   const account = useLoad(() => admin.account(id), [id]);
   const moneyView = useLoad(() => admin.money(id), [id]);
@@ -35,7 +35,7 @@ export default function AccountPage() {
 
   const u = account.data?.user;
   const m = moneyView.data;
-  const afterAction = () => { void account.reload(); setAuditKey((k) => k + 1); };
+  const afterAction = (): void => { void account.reload(); setAuditKey((k) => k + 1); };
   const drawers = useDrawers(() => { void moneyView.reload(); afterAction(); });
 
   const statusAction: ReasonAction | null = !u ? null : u.status === 'active'

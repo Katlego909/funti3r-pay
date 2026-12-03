@@ -24,7 +24,7 @@ interface LandingLocationState {
   scrollToFooter?: boolean;
 }
 
-export default function Landing() {
+export default function Landing(): JSX.Element {
   useDocumentTitle('Cross-Border Payroll for Africa');
   const [userType, setUserType] = useState<UserType>('enterprise');
   const [contactIntent, setContactIntent] = useState<'demo' | 'sales' | null>(null);

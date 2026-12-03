@@ -19,7 +19,7 @@ interface MetricCardProps {
 }
 
 /** One headline figure in a row of cards (`.metrics-grid`): icon, label, value and a note, as every dashboard shows them. */
-export default function MetricCard({ icon: Icon, label, value, note, noteTone, accent, to }: MetricCardProps) {
+export default function MetricCard({ icon: Icon, label, value, note, noteTone, accent, to }: MetricCardProps): JSX.Element {
   const card = (
     <div className="metric-card" data-accent={accent}>
       <div className="metric-header">

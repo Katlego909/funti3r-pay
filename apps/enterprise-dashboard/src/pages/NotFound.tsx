@@ -3,7 +3,7 @@ import { Helmet } from 'react-helmet-async';
 import PublicPageNav from '../components/PublicPageNav.js';
 
 /** Shown for any URL no route matches. Signed-out visitors get the public header; inside the app the shell is already there. */
-export default function NotFound({ publicNav = false }: { publicNav?: boolean }) {
+export default function NotFound({ publicNav = false }: { publicNav?: boolean }): JSX.Element {
   const { pathname } = useLocation();
 
   return (

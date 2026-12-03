@@ -46,7 +46,7 @@ const COUNTRIES = [
 
 const TEAM_SIZES = ['1–10', '11–50', '51–200', '200+'];
 
-export default function ContactModal({ intent, onClose }: ContactModalProps) {
+export default function ContactModal({ intent, onClose }: ContactModalProps): JSX.Element | null {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [company, setCompany] = useState('');
@@ -74,7 +74,7 @@ export default function ContactModal({ intent, onClose }: ContactModalProps) {
 
   useEffect(() => {
     if (!intent) return;
-    const onKey = (e: KeyboardEvent) => {
+    const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') onClose();
     };
     document.addEventListener('keydown', onKey);
@@ -84,7 +84,7 @@ export default function ContactModal({ intent, onClose }: ContactModalProps) {
   if (!intent) return null;
   const copy = COPY[intent];
 
-  async function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent): Promise<void> {
     e.preventDefault();
     if (!intent || status === 'submitting') return;
     if (nickname) {

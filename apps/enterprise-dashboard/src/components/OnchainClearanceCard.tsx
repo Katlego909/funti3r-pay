@@ -5,7 +5,7 @@ import { StatusBadge } from '@funti3r/ui';
 const line = { margin: '8px 0 0', fontSize: '0.88rem', color: 'var(--gray-600)' } as const;
 
 /** What the escrow contract itself currently holds for this worker: the gate that decides whether a payout can move. */
-export function OnchainClearanceCard() {
+export function OnchainClearanceCard(): JSX.Element | null {
   const [clearance, setClearance] = useState<OnchainClearance | null>(null);
 
   useEffect(() => {

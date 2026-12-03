@@ -1,7 +1,8 @@
+import type { Rows } from '@funti3r/database';
 import type { SanctionsService } from './sanctions/service.js';
 import type { KycProvider } from './providers/types.js';
 
-export type Query = (sql: string, params?: unknown[]) => Promise<{ rows: any[] }>;
+export type Query = (sql: string, params?: unknown[]) => Promise<Rows>;
 
 /** What the app needs from the outside world; tests pass fakes. */
 export interface Deps {

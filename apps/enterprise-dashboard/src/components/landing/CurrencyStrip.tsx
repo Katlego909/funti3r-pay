@@ -12,7 +12,7 @@ const CURRENCIES: Array<{ code: string; label?: string; cc?: string; coin?: bool
 ];
 
 /** Infinite-scroll currency carousel ("Pay out in" strip). */
-export default function CurrencyStrip() {
+export default function CurrencyStrip(): JSX.Element {
   return (
     <section className="strip">
       <p className="strip-label">Pay out in</p>

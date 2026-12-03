@@ -17,7 +17,7 @@ const inputStyle = {
 } as const;
 
 /** A country picker you can type into: matches by name or code, African countries first. */
-export function CountrySelect({ value, onChange, placeholder }: Props) {
+export function CountrySelect({ value, onChange, placeholder }: Props): JSX.Element {
   const listId = useId();
   const root = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -30,7 +30,7 @@ export function CountrySelect({ value, onChange, placeholder }: Props) {
 
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => {
+    const close = (e: MouseEvent): void => {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener('mousedown', close);
@@ -41,20 +41,20 @@ export function CountrySelect({ value, onChange, placeholder }: Props) {
     root.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [active, open]);
 
-  const choose = (code: string) => {
+  const choose = (code: string): void => {
     onChange(code);
     setOpen(false);
     setText('');
   };
 
-  const openList = () => {
+  const openList = (): void => {
     if (open) return;
     setText('');
     setActive(Math.max(0, filterCountries('').indexOf(value)));
     setOpen(true);
   };
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
+  const onKeyDown = (e: React.KeyboardEvent): void => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!open) return openList();

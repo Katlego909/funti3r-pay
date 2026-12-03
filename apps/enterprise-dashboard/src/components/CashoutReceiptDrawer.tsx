@@ -12,12 +12,12 @@ const STATUS: Record<WalletCashout['status'], ['completed' | 'failed' | 'pending
   failed: ['failed', 'Failed'],
 };
 
-const amount = (v: number, digits = 2) => v.toLocaleString(undefined, { maximumFractionDigits: digits });
+const amount = (v: number, digits = 2): string => v.toLocaleString(undefined, { maximumFractionDigits: digits });
 
 interface Step { title: string; detail?: string; note?: string; value: string; strong?: boolean }
 
 /** One cash-out explained step by step, in plain words, like an off-ramp receipt. */
-export default function CashoutReceiptDrawer({ cashout, onClose }: { cashout: WalletCashout | null; onClose: () => void }) {
+export default function CashoutReceiptDrawer({ cashout, onClose }: { cashout: WalletCashout | null; onClose: () => void }): JSX.Element {
   // Keep the last cash-out so content stays put while the panel slides out.
   const last = useRef<WalletCashout | null>(null);
   if (cashout) last.current = cashout;
@@ -30,7 +30,7 @@ export default function CashoutReceiptDrawer({ cashout, onClose }: { cashout: Wa
   );
 }
 
-function Receipt({ c }: { c: WalletCashout }) {
+function Receipt({ c }: { c: WalletCashout }): JSX.Element {
   const r = buildReceipt(c);
   const [variant, label] = STATUS[c.status];
   const currency = r.receiveCurrency ?? '';

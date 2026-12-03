@@ -9,13 +9,27 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/explicit-function-return-type': [
-        'warn',
+        'error',
         { allowExpressions: true, allowTypedFunctionExpressions: true },
       ],
-      'no-console': ['warn', { allow: ['warn', 'error'] }],
-      '@typescript-eslint/no-explicit-any': 'warn',
+      'no-console': ['error', { allow: ['warn', 'error'] }],
+      '@typescript-eslint/no-explicit-any': 'error',
       'prefer-const': 'error',
       'no-var': 'error',
+    },
+  },
+  {
+    // The logger is the one module that writes to stdout.
+    files: ['packages/shared-utils/src/logger.ts'],
+    rules: { 'no-console': 'off' },
+  },
+  {
+    // Tests build fakes and mocks, where loose types and bare callbacks are the point.
+    files: ['**/*.test.{ts,tsx}', '**/__tests__/**'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/explicit-function-return-type': 'off',
+      'no-console': 'off',
     },
   },
 );

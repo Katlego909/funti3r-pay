@@ -10,7 +10,7 @@ interface FinalCtaProps {
 }
 
 /** Final CTA — on marketing-only builds the demo becomes the primary action. */
-export default function FinalCta({ userType, onScheduleDemo }: FinalCtaProps) {
+export default function FinalCta({ userType, onScheduleDemo }: FinalCtaProps): JSX.Element {
   const isEnterprise = userType === 'enterprise';
 
   const primaryCta = isEnterprise ? (

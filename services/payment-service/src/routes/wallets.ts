@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import type { Horizon } from '@stellar/stellar-sdk';
 import type { Router as RouterType } from 'express';
 import * as stellar from '../lib/stellar.js';
 import { query } from '@funti3r/database';
@@ -28,7 +29,7 @@ router.get('/company', async (req, res) => {
   const address = result.rows[0]?.stellar_public_key;
   if (!address) return res.json({ address: null, balances: [] });
 
-  let balances: any[] = [];
+  let balances: Horizon.HorizonApi.BalanceLine[] = [];
   try {
     balances = await stellar.getAccountBalance(address);
   } catch (balErr) {
@@ -77,7 +78,7 @@ router.get('/:userId', async (req, res) => {
 
   // Balance lookup is best-effort: an unfunded account (Horizon 404) or any
   // Horizon hiccup must not fail the endpoint — just report an empty balance.
-  let balances: any[] = [];
+  let balances: Horizon.HorizonApi.BalanceLine[] = [];
   try {
     balances = await stellar.getAccountBalance(address);
   } catch (balErr) {

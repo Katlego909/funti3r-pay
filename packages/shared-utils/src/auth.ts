@@ -50,7 +50,7 @@ export function verifyToken(token: string): JwtPayload {
   try {
     return jwt.verify(token, jwtSecret(), { algorithms: [JWT_ALGORITHM] }) as JwtPayload;
   } catch (error) {
-    throw new Error('Invalid or expired token');
+    throw new Error('Invalid or expired token', { cause: error });
   }
 }
 

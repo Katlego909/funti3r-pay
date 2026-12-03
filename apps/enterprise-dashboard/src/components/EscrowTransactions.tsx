@@ -16,9 +16,9 @@ interface TxRow {
   hash?: string | null;
 }
 
-const fmtDate = (iso?: string | null) =>
+const fmtDate = (iso?: string | null): string =>
   iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
-const short = (h: string) => (h.length <= 16 ? h : `${h.slice(0, 8)}…${h.slice(-6)}`);
+const short = (h: string): string => (h.length <= 16 ? h : `${h.slice(0, 8)}…${h.slice(-6)}`);
 
 /** Every step of an escrow in the order it happens. */
 function buildRows(escrow: Escrow, dc: DisplayCurrency): TxRow[] {
@@ -43,7 +43,7 @@ function buildRows(escrow: Escrow, dc: DisplayCurrency): TxRow[] {
 }
 
 /** Transaction history of one escrow — same `data-table` look as Payments. */
-export default function EscrowTransactions({ escrow }: { escrow: Escrow }) {
+export default function EscrowTransactions({ escrow }: { escrow: Escrow }): JSX.Element {
   const dc = useDisplayCurrency();
   const rows = buildRows(escrow, dc);
 

@@ -8,7 +8,7 @@ import { admin, type Row } from '../api';
  * The top bar's search across the whole platform: matching accounts and companies as you type, and Enter for the full
  * results page (which also finds payments and escrows by id or transaction hash).
  */
-export default function AdminSearch() {
+export default function AdminSearch(): JSX.Element {
   const navigate = useNavigate();
   const [results, setResults] = useState<{ users: Row[]; companies: Row[] }>({ users: [], companies: [] });
   const [loading, setLoading] = useState(false);

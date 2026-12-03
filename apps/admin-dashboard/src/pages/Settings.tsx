@@ -10,7 +10,7 @@ import { when } from '../format';
  * What an admin can see about their own access: the passkeys that sign them in (per site), how admin access is
  * granted and removed, and everything they have done as an admin.
  */
-export default function Settings() {
+export default function Settings(): JSX.Element {
   const id = useAuthStore((s) => s.user?.userId) ?? '';
   const account = useLoad(() => admin.account(id), [id]);
 

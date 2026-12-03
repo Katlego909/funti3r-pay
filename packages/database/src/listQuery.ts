@@ -3,6 +3,14 @@
  * window read from query-string values, and a WHERE clause put together from optional conditions.
  */
 
+import type { QueryResultRow } from 'pg';
+
+/** One row of a query result; its columns are read by name. */
+export type Row = QueryResultRow;
+
+/** A page of an admin list: the rows under `Key`, and the window they came from. */
+export type AdminPage<Key extends string> = Record<Key, Row[]> & { limit: number; offset: number };
+
 export const MAX_PAGE = 200;
 const DEFAULT_PAGE = 50;
 

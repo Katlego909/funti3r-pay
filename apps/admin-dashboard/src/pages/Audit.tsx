@@ -17,7 +17,7 @@ const FIELDS = [
 ] as const;
 
 /** Everything recorded as done to money and accounts, by whom and why: filterable, paged, exportable. */
-export default function Audit() {
+export default function Audit(): JSX.Element {
   const drawers = useDrawers();
   const [params, setParams] = useSearchParams();
   const filters = Object.fromEntries(FIELDS.map(([k]) => [k, params.get(k) ?? ''])) as Record<string, string>;
@@ -27,12 +27,12 @@ export default function Audit() {
   const query = { ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), limit: PAGE, offset };
   const page = useLoad(() => admin.audit(query), [JSON.stringify(query)]);
 
-  function apply(e: FormEvent) {
+  function apply(e: FormEvent): void {
     e.preventDefault();
     setParams(Object.fromEntries(Object.entries(draft).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim()])));
   }
 
-  function download(events: Row[]) {
+  function download(events: Row[]): void {
     exportCSV(
       ['When', 'What happened', 'Reason', 'Transaction', 'Action', 'By', 'By (role)', 'On', 'On (id)', 'Detail', 'Request id'],
       events.map((e) => {

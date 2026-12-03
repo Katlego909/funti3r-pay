@@ -8,7 +8,7 @@ export async function notifyPaymentSettled(p: {
   paymentId: string; enterpriseId: string; workerId: string; workerEmail: string;
   amount: number | string; asset: string; status: 'completed' | 'pending_claim'; claimableXlm?: string | null;
 }): Promise<void> {
-  const send = (userId: string, type: string, title: string, body: string) =>
+  const send = (userId: string, type: string, title: string, body: string): Promise<void> =>
     notify({ userId, type, title, body, entityType: 'payment', entityId: p.paymentId });
   if (p.status === 'completed') {
     await Promise.all([

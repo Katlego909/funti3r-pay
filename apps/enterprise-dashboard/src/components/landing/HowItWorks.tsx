@@ -76,7 +76,7 @@ interface HowItWorksProps {
 }
 
 /** How-it-works flow — enterprise/worker tabs with per-role steps. */
-export default function HowItWorks({ userType, onSelectUserType }: HowItWorksProps) {
+export default function HowItWorks({ userType, onSelectUserType }: HowItWorksProps): JSX.Element {
   return (
     <section className="how-it-works" id="how">
       <div className="section-header">

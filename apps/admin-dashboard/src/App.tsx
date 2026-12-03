@@ -33,12 +33,12 @@ const FOOTER_LINKS = [{ to: '/settings', icon: HiOutlineCog6Tooth, label: 'Setti
 const MENU_LINKS = [{ to: '/profile', icon: HiOutlineUser, label: 'Profile' }, ...FOOTER_LINKS];
 
 /** Pages that are not in the navigation: the detail pages, and search (always one click away in the top bar). */
-const titleFor = (path: string) => (
+const titleFor = (path: string): 'Account' | 'Company' | 'Search' | undefined => (
   path.startsWith('/accounts/') ? 'Account' : path.startsWith('/companies/') ? 'Company' : path === '/search' ? 'Search' : undefined
 );
 
 /** Shown to anyone who signs in here without being a platform admin, after they have been signed out. */
-function NotAnAdmin({ email, onBack }: { email: string; onBack: () => void }) {
+function NotAnAdmin({ email, onBack }: { email: string; onBack: () => void }): JSX.Element {
   return (
     <div className="auth-page">
       <div className="auth-card">
@@ -54,7 +54,7 @@ function NotAnAdmin({ email, onBack }: { email: string; onBack: () => void }) {
   );
 }
 
-export default function App() {
+export default function App(): JSX.Element {
   const token = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
   const clearSession = useAuthStore((s) => s.clearSession);

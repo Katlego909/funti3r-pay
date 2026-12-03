@@ -19,6 +19,7 @@ import {
   type PaymentSummary,
 } from '../api/payments.js';
 import { getUserSummary } from '../api/workers.js';
+import type { WalletBalance } from '../api/wallets.js';
 import { getEscrowSummary, type EscrowSummary } from '../api/escrows.js';
 import { useDisplayCurrency } from '../hooks/useDisplayCurrency.js';
 import { api, apiErrorKind, apiErrorMessage, useAuthStore, type ApiErrorKind } from '@funti3r/web-core';
@@ -26,7 +27,7 @@ import InsightsCharts, { RAIL_LABELS } from '../components/InsightsCharts.js';
 import PaymentDetailModal from '../components/PaymentDetailModal.js';
 import { EXPLORER } from '@funti3r/ui';
 
-export default function Dashboard() {
+export default function Dashboard(): JSX.Element {
   const user = useAuthStore((s) => s.user);
   const isEnterprise = user?.role !== 'worker';
   // One currency for this viewer: a worker's preferred currency, USD for employers.
@@ -64,10 +65,10 @@ export default function Dashboard() {
     setLoading(true);
     setFailure(null);
 
-    async function fetchWalletBalance() {
+    async function fetchWalletBalance(): Promise<void> {
       try {
-        const { data } = await api.get(isEnterprise ? '/wallets/company' : `/wallets/${user!.userId}`);
-        const all: any[] = data.balances ?? [];
+        const { data } = await api.get<{ balances?: WalletBalance[] }>(isEnterprise ? '/wallets/company' : `/wallets/${user!.userId}`);
+        const all = data.balances ?? [];
         const xlmBalance = all.find((b) => b.asset_type === 'native')?.balance;
         const others = all
           .filter((b) => b.asset_code && Number(b.balance) > 0)
@@ -119,7 +120,7 @@ export default function Dashboard() {
   const processing = summary?.byStatus['processing'] ?? 0;
 
   const balanceXlm = walletBalance ? parseFloat(walletBalance) : 0;
-  const unit = (lbl: string) => (
+  const unit = (lbl: string): JSX.Element => (
     <span style={{ fontSize: '0.5em', fontWeight: 600, marginLeft: '0.2em', opacity: 0.85 }}>
       {lbl}
     </span>

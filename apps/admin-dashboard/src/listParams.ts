@@ -19,7 +19,16 @@ export function withPatch(current: URLSearchParams, patch: Record<string, string
   return next;
 }
 
-export function useListParams() {
+/** The filters and paging of an admin list, kept in the URL so a view can be shared and survives a reload. */
+export interface ListParams {
+  get: (key: string) => string;
+  offset: number;
+  set: (patch: Record<string, string | null | undefined>) => void;
+  /** Replaces every filter at once (a tab change). */
+  reset: (next: Record<string, string>) => void;
+}
+
+export function useListParams(): ListParams {
   const [params, setParams] = useSearchParams();
   const offset = Math.max(Number(params.get('offset')) || 0, 0);
   return {

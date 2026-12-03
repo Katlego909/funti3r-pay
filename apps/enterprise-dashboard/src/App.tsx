@@ -72,12 +72,12 @@ function hasToken(): boolean {
   return false;
 }
 
-function RedirectToLogin() {
+function RedirectToLogin(): JSX.Element {
   const location = useLocation();
   return <Navigate to="/login" state={{ from: location }} replace />;
 }
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
+function ProtectedRoute({ children }: { children: React.ReactNode }): JSX.Element {
   const token = useAuthStore((s) => s.accessToken);
   if (!token) return <RedirectToLogin />;
   return <>{children}</>;
@@ -117,7 +117,7 @@ function formatTimeAgo(dateStr: string): string {
   return `${Math.floor(hrs / 24)}d ago`;
 }
 
-function NotificationPanel({ onClose }: { onClose: () => void }) {
+function NotificationPanel({ onClose }: { onClose: () => void }): JSX.Element {
   const { notifications, unreadCount, loading, markRead, markAllRead } = useNotificationStore();
 
   return (
@@ -213,7 +213,7 @@ function NotificationPanel({ onClose }: { onClose: () => void }) {
   );
 }
 
-function NotificationBell() {
+function NotificationBell(): JSX.Element {
   const [open, setOpen] = useState(false);
   const unreadCount = useNotificationStore((s) => s.unreadCount);
 
@@ -265,7 +265,7 @@ function NotificationBell() {
   );
 }
 
-function AuthedApp({ role }: { role: string }) {
+function AuthedApp({ role }: { role: string }): JSX.Element {
   const isWorker = role === 'worker';
   const fetchNotifications = useNotificationStore((s) => s.fetch);
   const unreadCount = useNotificationStore((s) => s.unreadCount);
@@ -291,7 +291,7 @@ function AuthedApp({ role }: { role: string }) {
 
   const user = useAuthStore((s) => s.user);
   const clearSession = useAuthStore((s) => s.clearSession);
-  async function handleLogout() {
+  async function handleLogout(): Promise<void> {
     await logout();
     clearSession();
   }
@@ -346,7 +346,7 @@ function AuthedApp({ role }: { role: string }) {
 /** Where platform admins work. The dashboard has nothing for them: an admin signing in here is sent there. */
 const ADMIN_CONSOLE_URL = import.meta.env.VITE_ADMIN_URL ?? 'http://localhost:3200';
 
-function AdminElsewhere() {
+function AdminElsewhere(): JSX.Element {
   return (
     <div className="auth-page">
       <div className="auth-card">
@@ -359,14 +359,13 @@ function AdminElsewhere() {
   );
 }
 
-export default function App() {
+export default function App(): JSX.Element {
   const token = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
   const initializeFromStorage = useAuthStore((s) => s.initializeFromStorage);
 
   useEffect(() => {
     initializeFromStorage();
-    console.log('[App] Initialized, current auth:', { hasToken: !!token, hasUser: !!user });
   }, [initializeFromStorage]);
 
   const isAuthenticated = token || hasToken();

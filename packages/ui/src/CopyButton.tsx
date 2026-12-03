@@ -14,10 +14,10 @@ interface CopyButtonProps {
 }
 
 /** Copy-to-clipboard button that owns its "copied" feedback state (2s reset). */
-export default function CopyButton({ text, label, copiedLabel, size = 14, title = 'Copy', className, style }: CopyButtonProps) {
+export default function CopyButton({ text, label, copiedLabel, size = 14, title = 'Copy', className, style }: CopyButtonProps): JSX.Element {
   const [copied, setCopied] = useState(false);
 
-  function handleCopy() {
+  function handleCopy(): void {
     navigator.clipboard?.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);

@@ -77,7 +77,7 @@ function ToggleRow({ label: rowLabel, description, checked, onChange, disabled }
   checked: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
-}) {
+}): JSX.Element {
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 0', opacity: disabled ? 0.6 : 1 }}>
       <div>
@@ -115,7 +115,7 @@ function ToggleRow({ label: rowLabel, description, checked, onChange, disabled }
   );
 }
 
-export default function Settings() {
+export default function Settings(): JSX.Element {
   const user = useAuthStore((s) => s.user);
   const isEnterprise = user?.role !== 'worker';
 
@@ -147,7 +147,7 @@ export default function Settings() {
       .catch((err) => toast.error(apiErrorMessage(err, 'Failed to load your company profile')));
   }, [isEnterprise, user?.userId]);
 
-  async function loadTeam() {
+  async function loadTeam(): Promise<void> {
     try {
       const { members: m, myRole } = await getCompanyMembers();
       setMembers(m);
@@ -157,7 +157,7 @@ export default function Settings() {
     }
   }
 
-  async function loadTeamInvites() {
+  async function loadTeamInvites(): Promise<void> {
     try {
       setTeamInvites(await getCompanyInvites());
     } catch {
@@ -184,7 +184,7 @@ export default function Settings() {
     return data.inviteUrl;
   }
 
-  async function confirmRemoveMember() {
+  async function confirmRemoveMember(): Promise<void> {
     if (!pendingRemove) return;
     const member = pendingRemove;
     setPendingRemove(null);
@@ -198,7 +198,7 @@ export default function Settings() {
     }
   }
 
-  async function handleSave() {
+  async function handleSave(): Promise<void> {
     setSaving(true);
     try {
       const body: Record<string, unknown> = {};
@@ -496,7 +496,7 @@ export default function Settings() {
 }
 
 /** "Download my data" and "Close account": the data-protection rights every user has over their own account. */
-function YourData() {
+function YourData(): JSX.Element | null {
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
   const [exporting, setExporting] = useState(false);
@@ -508,7 +508,7 @@ function YourData() {
   if (!user) return null;
   const signedIn = user;
 
-  async function handleExport() {
+  async function handleExport(): Promise<void> {
     setExporting(true);
     try {
       const data = await collectMyData(signedIn.userId, signedIn.role);
@@ -520,7 +520,7 @@ function YourData() {
     }
   }
 
-  async function startClose() {
+  async function startClose(): Promise<void> {
     setChecking(true);
     try {
       setBlockers(await getClosureBlockers());
@@ -531,7 +531,7 @@ function YourData() {
     }
   }
 
-  async function handleClose() {
+  async function handleClose(): Promise<void> {
     setClosing(true);
     try {
       await closeAccount(confirmEmail);

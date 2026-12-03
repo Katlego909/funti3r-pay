@@ -10,10 +10,10 @@ import { useLoad } from '@funti3r/web-core';
 
 const LOW_SPONSOR_XLM = 100;
 const STALE_LIST_HOURS = 48;
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /** What needs attention across the platform right now. */
-export default function Overview() {
+export default function Overview(): JSX.Element {
   const drawers = useDrawers();
   const ops = useLoad(admin.ops, []);
   const health = useLoad(admin.health, []);

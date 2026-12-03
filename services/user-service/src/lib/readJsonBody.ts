@@ -3,7 +3,7 @@
 import express from 'express';
 
 const MAX_BODY_BYTES = 1 * 1024 * 1024; // 1MB — comfortably above any real payload this service accepts
-export function readJsonBody(req: express.Request, res: express.Response, next: express.NextFunction) {
+export function readJsonBody(req: express.Request, res: express.Response, next: express.NextFunction): void {
   if (req.method === 'GET' || req.method === 'DELETE' || req.method === 'HEAD') {
     req.body = {};
     return next();

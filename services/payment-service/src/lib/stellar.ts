@@ -13,6 +13,7 @@ import { AppError, createLogger, ExternalServiceError, stellarNetwork } from '@f
 import { getJSON, setJSON, withAdvisoryLock } from '@funti3r/database';
 import { accountsTouchedBy, balanceCacheKey, forgetBalances } from './balanceCache.js';
 import { fromStroops, toStroops } from './amounts.js';
+import { horizonResultCodes, httpStatusOf, type ResultCodes } from './horizonErrors.js';
 
 const logger = createLogger('StellarService');
 
@@ -35,7 +36,6 @@ export class SubmitOutcomeUnknownError extends Error {
 }
 
 /** Horizon's per-transaction verdict, e.g. { transaction: 'tx_failed', operations: ['op_underfunded'] }. */
-export interface ResultCodes { transaction?: string; operations?: string[] }
 
 /**
  * Horizon answered and refused the transaction: a definite failure, nothing landed. The client sees a plain message
@@ -118,8 +118,8 @@ export async function feeEnvelopeFor(tx: Transaction, sourcePublicKey: string): 
   let free = 0n;
   try {
     free = freeNative(await horizon.loadAccount(sourcePublicKey));
-  } catch (err: any) {
-    if (err?.response?.status !== 404) throw err;
+  } catch (err) {
+    if (httpStatusOf(err) !== 404) throw err;
   }
   return feeEnvelope(tx, free);
 }
@@ -131,17 +131,17 @@ export async function feeEnvelopeFor(tx: Transaction, sourcePublicKey: string): 
  * The hash recorded and returned is that of what was actually submitted. A Horizon answer (4xx) is a definite failure,
  * rethrown as HorizonRejectedError; no answer is not.
  */
-async function submitAndRefresh(tx: Transaction, onSigned: OnSigned | undefined, sourceFreeStroops: bigint) {
+async function submitAndRefresh(tx: Transaction, onSigned: OnSigned | undefined, sourceFreeStroops: bigint): Promise<Horizon.HorizonApi.SubmitTransactionResponse> {
   const envelope = feeEnvelope(tx, sourceFreeStroops);
   const hash = envelope.hash().toString('hex');
   if (onSigned) await onSigned(hash, new Date(Number(tx.timeBounds!.maxTime) * 1000));
   let result;
   try {
     result = await horizon.submitTransaction(envelope);
-  } catch (err: any) {
-    const status: number | undefined = err?.response?.status;
+  } catch (err) {
+    const status = httpStatusOf(err);
     if (status === undefined || status >= 500) throw new SubmitOutcomeUnknownError(hash, err);
-    throw new HorizonRejectedError(err?.response?.data?.extras?.result_codes ?? {}, err);
+    throw new HorizonRejectedError(horizonResultCodes(err), err);
   }
   await forgetBalances(...accountsTouchedBy(envelope));
   return result;
@@ -212,11 +212,11 @@ export async function spendableXlm(publicKey: string): Promise<number> {
  * Read live from Horizon. An account that was never funded holds nothing.
  */
 export async function balancesHeld(publicKey: string): Promise<Array<{ asset: string; amount: number }>> {
-  let account: any;
+  let account: Horizon.AccountResponse;
   try {
     account = await horizon.loadAccount(publicKey);
-  } catch (err: any) {
-    if (err?.response?.status === 404) return [];
+  } catch (err) {
+    if (httpStatusOf(err) === 404) return [];
     throw err;
   }
   const held = (account.balances as Horizon.HorizonApi.BalanceLine[])
@@ -414,7 +414,7 @@ async function payExactWithXlmUnlocked(
   if (options.memo) builder.addMemo(options.memo);
   else if (memoHash) builder.addMemo(Memo.hash(memoHash));
 
-  const path = (best.path || []).map((p: any) =>
+  const path = (best.path || []).map((p) =>
     p.asset_type === 'native' ? Asset.native() : new Asset(p.asset_code, p.asset_issuer),
   );
 
@@ -529,8 +529,8 @@ async function accountExists(publicKey: string): Promise<boolean> {
   try {
     await horizon.loadAccount(publicKey);
     return true;
-  } catch (err: any) {
-    if (err?.response?.status === 404) return false;
+  } catch (err) {
+    if (httpStatusOf(err) === 404) return false;
     throw err;
   }
 }
@@ -597,8 +597,8 @@ export async function findTransactionByMemoHash(
   let page;
   try {
     page = await horizon.transactions().forAccount(account).order('desc').limit(200).call();
-  } catch (err: any) {
-    if (err?.response?.status === 404) return null; // account never funded: nothing can have been sent
+  } catch (err) {
+    if (httpStatusOf(err) === 404) return null; // account never funded: nothing can have been sent
     throw err;
   }
   for (let pages = 1; page.records.length > 0; pages++) {
@@ -628,8 +628,8 @@ export async function lookupTransaction(
   try {
     const tx = await horizon.transactions().transaction(hash).call();
     return { found: true, successful: tx.successful, memoType: tx.memo_type, memo: tx.memo };
-  } catch (err: any) {
-    if (err?.response?.status === 404) return { found: false };
+  } catch (err) {
+    if (httpStatusOf(err) === 404) return { found: false };
     throw err;
   }
 }

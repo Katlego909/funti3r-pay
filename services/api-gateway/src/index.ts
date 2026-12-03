@@ -58,7 +58,7 @@ app.use(stripApiPrefix);
 // Every limiter counts in Redis, so a limit holds across gateway instances instead of multiplying with them. If Redis
 // is down a request is served rather than refused: a cache outage must not become a full outage.
 
-const redisLimits = (prefix: string) => ({
+const redisLimits = (prefix: string): { passOnStoreError: boolean; store: RedisStore } => ({
   passOnStoreError: true,
   store: new RedisStore({
     prefix,
@@ -200,7 +200,7 @@ app.use(errorHandler(logger));
 
 // ── Start ─────────────────────────────────────────────────────────────────────
 
-async function start() {
+async function start(): Promise<void> {
   try {
     await initPostgres();
     logger.info('PostgreSQL connected');

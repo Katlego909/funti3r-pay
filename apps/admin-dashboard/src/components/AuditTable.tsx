@@ -7,7 +7,7 @@ import { describe } from './auditText';
 import { useLoad } from '@funti3r/web-core';
 
 /** What the event was about: the account's email, or the kind of record and its short id. */
-function target(e: Row) {
+function target(e: Row): JSX.Element {
   if (e.entity_type === 'user') return <AccountLink id={e.entity_id} email={e.entity_email} />;
   const id = String(e.entity_id ?? '');
   if (e.entity_type === 'payment' && e.detail?.batchId) return <Link to={`/money?batchId=${e.detail.batchId}`}>payment {short(id, 8)}</Link>;
@@ -42,7 +42,7 @@ export const auditColumns = [
 ];
 
 /** The audit trail for one query (an account's, say), newest first. */
-export default function AuditTable({ query }: { query: AuditQuery }) {
+export default function AuditTable({ query }: { query: AuditQuery }): JSX.Element {
   const audit = useLoad(() => admin.audit(query), [JSON.stringify(query)]);
   const drawers = useDrawers();
   return (

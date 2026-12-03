@@ -1,5 +1,5 @@
 /** Stellar network mark — official logo. */
-export default function StellarMark({ size = 16, light = false }: { size?: number; light?: boolean }) {
+export default function StellarMark({ size = 16, light = false }: { size?: number; light?: boolean }): JSX.Element {
   return (
     <svg
       width={size}

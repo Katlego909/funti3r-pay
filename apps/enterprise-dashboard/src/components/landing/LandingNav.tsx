@@ -13,7 +13,7 @@ interface LandingNavProps {
 }
 
 /** Top navigation — owns the mobile menu state. */
-export default function LandingNav({ userType, onToggleUserType, onTalkToSales }: LandingNavProps) {
+export default function LandingNav({ userType, onToggleUserType, onTalkToSales }: LandingNavProps): JSX.Element {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (

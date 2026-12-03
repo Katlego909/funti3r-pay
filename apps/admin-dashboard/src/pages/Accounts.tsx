@@ -11,7 +11,7 @@ type RoleTab = 'all' | 'enterprise' | 'worker' | 'admin';
 const STATUSES = ['active', 'suspended', 'closed'];
 
 /** Every account on the platform: by role, by status, or by part of the email. A row opens the account. */
-export default function Accounts() {
+export default function Accounts(): JSX.Element {
   const drawers = useDrawers();
   const list = useListParams();
   const role = (list.get('role') || 'all') as RoleTab;

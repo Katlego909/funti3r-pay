@@ -18,6 +18,11 @@ export function apiErrorMessage(err: unknown, fallback: string): string {
   return message + ref;
 }
 
+/** The HTTP status a failed API call was answered with; undefined when it was not an API call or got no answer. */
+export function apiErrorStatus(err: unknown): number | undefined {
+  return isAxiosError(err) ? err.response?.status : undefined;
+}
+
 /** What kind of failure an API call was, for screens that word it differently ("you're offline", "no access"). */
 export type ApiErrorKind = 'offline' | 'forbidden' | 'notFound' | 'server' | 'other';
 

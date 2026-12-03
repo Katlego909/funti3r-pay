@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
-import { useAuthStore, api, apiErrorKind, apiErrorMessage, type ApiErrorKind } from '@funti3r/web-core';
+import { useAuthStore, api, apiErrorKind, apiErrorMessage, apiErrorStatus, type ApiErrorKind } from '@funti3r/web-core';
 import { getKYCStatusBulk, getInvites, deleteInvite, type Worker, type KYCStatus, type WorkerInvite } from '../api/workers.js';
 import WorkerDetailDrawer from '../components/WorkerDetailDrawer.js';
 import { ConfirmDialog, EmptyState, ErrorState, Modal, PageHeader, ExportButtons, SkeletonPage, StatusBadge, KycBadge } from '@funti3r/ui';
@@ -51,7 +51,7 @@ interface KYCDetail {
   sanctions_matches?: SanctionsMatch[];
 }
 
-export default function Workers() {
+export default function Workers(): JSX.Element {
   const user = useAuthStore((s) => s.user);
   const [workers, setWorkers] = useState<WorkerRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,7 +70,7 @@ export default function Workers() {
   const [invites, setInvites] = useState<WorkerInvite[]>([]);
   const [inviteToDelete, setInviteToDelete] = useState<WorkerInvite | null>(null);
 
-  function loadInvites() {
+  function loadInvites(): void {
     getInvites().then(setInvites).catch((err) => toast.error(apiErrorMessage(err, 'Failed to load pending invites')));
   }
 
@@ -80,13 +80,13 @@ export default function Workers() {
     return res.data.inviteUrl;
   }
 
-  async function confirmDeleteInvite() {
+  async function confirmDeleteInvite(): Promise<void> {
     if (!inviteToDelete) return;
     try {
       await deleteInvite(inviteToDelete.id);
       setInvites((prev) => prev.filter((i) => i.id !== inviteToDelete.id));
       toast.success('Invite deleted');
-    } catch (err: any) {
+    } catch (err) {
       toast.error(apiErrorMessage(err, 'Failed to delete invite'));
     } finally {
       setInviteToDelete(null);
@@ -107,7 +107,7 @@ export default function Workers() {
     loadInvites();
   }, [attempt]);
 
-  async function viewKYC(workerId: string) {
+  async function viewKYC(workerId: string): Promise<void> {
     try {
       const data = await api.get<KYCDetail>(`/compliance/${workerId}`);
       setSelectedKYC(data.data);
@@ -116,13 +116,13 @@ export default function Workers() {
       api.get<{ events: KycEvent[] }>(`/compliance/${workerId}/events`)
         .then((res) => setKycEvents(res.data.events))
         .catch(() => {}); // optional: the KYC details still show without their history
-    } catch (err: any) {
-      const status = err?.response?.status;
+    } catch (err) {
+      const status = apiErrorStatus(err);
       toast.error(status === 404 ? 'No KYC documents on file for this worker.' : apiErrorMessage(err, 'Failed to load KYC details'));
     }
   }
 
-  async function approveKYC() {
+  async function approveKYC(): Promise<void> {
     if (!selectedKYC) return;
     setApproving(true);
     try {
@@ -143,7 +143,7 @@ export default function Workers() {
     }
   }
 
-  async function rejectKYC() {
+  async function rejectKYC(): Promise<void> {
     if (!selectedKYC) return;
     setRejecting(true);
     try {

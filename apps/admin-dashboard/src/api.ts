@@ -38,7 +38,7 @@ const post = async <T>(url: string, body?: object): Promise<T> => (await api.pos
 export interface ProfileUpdate { first_name?: string; last_name?: string; phone?: string; country?: string }
 
 /** The signed-in admin edits their own details (the same call the dashboard's account page makes). */
-export const updateProfile = async (body: ProfileUpdate) => { await api.patch('/users/me', body); };
+export const updateProfile = async (body: ProfileUpdate): Promise<void> => { await api.patch('/users/me', body); };
 
 export const admin = {
   health: () => get<Record<string, Readiness>>('/admin/health'),

@@ -35,10 +35,10 @@ interface PaymentDetail {
   fx_rate?: number | null;
 }
 
-const fmtAmt = (n: string | number) => Number(n).toLocaleString(undefined, { maximumFractionDigits: 7 });
-const fmtDate = (s?: string | null) => (s ? new Date(s).toLocaleString() : '—');
+const fmtAmt = (n: string | number): string => Number(n).toLocaleString(undefined, { maximumFractionDigits: 7 });
+const fmtDate = (s?: string | null): string => (s ? new Date(s).toLocaleString() : '—');
 
-export default function PaymentDetailModal({ paymentId, onClose }: { paymentId: string | null; onClose: () => void }) {
+export default function PaymentDetailModal({ paymentId, onClose }: { paymentId: string | null; onClose: () => void }): JSX.Element {
   const dc = useDisplayCurrency();
   const [p, setP] = useState<PaymentDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -54,11 +54,11 @@ export default function PaymentDetailModal({ paymentId, onClose }: { paymentId: 
     setP(null);
     api.get<PaymentDetail>(`/payouts/${paymentId}`)
       .then((r) => setP(r.data))
-      .catch((e: any) => setError(apiErrorMessage(e, 'Failed to load payment')))
+      .catch((e: unknown) => setError(apiErrorMessage(e, 'Failed to load payment')))
       .finally(() => setLoading(false));
   }, [paymentId]);
 
-  async function handleRetry() {
+  async function handleRetry(): Promise<void> {
     if (!p) return;
     setRetrying(true);
     setRetryError('');
@@ -80,10 +80,10 @@ export default function PaymentDetailModal({ paymentId, onClose }: { paymentId: 
         setRetrySuccess(false);
         api.get<PaymentDetail>(`/payouts/${paymentId}`)
           .then((r) => setP(r.data))
-          .catch((e: any) => setError(apiErrorMessage(e, 'Failed to reload payment')))
+          .catch((e: unknown) => setError(apiErrorMessage(e, 'Failed to reload payment')))
           .finally(() => setLoading(false));
       }, 1200);
-    } catch (e: any) {
+    } catch (e) {
       setRetryError(apiErrorMessage(e, 'Retry failed. Please try again.'));
     } finally {
       setRetrying(false);

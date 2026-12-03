@@ -6,7 +6,7 @@
 import * as stellar from './stellar.js';
 import crypto from 'crypto';
 import axios from 'axios';
-import { notify, query } from '@funti3r/database';
+import { isUniqueViolation, notify, query } from '@funti3r/database';
 import { AppError, createLogger, decryptFromString, ExternalServiceError, forwardedHeaders, retryRead } from '@funti3r/shared-utils';
 import { Asset } from '@stellar/stellar-sdk';
 import { formatAmount, sumAmounts } from './amounts.js';
@@ -205,8 +205,8 @@ async function executePayoutInner(opts: {
       );
       if (ins.rows.length === 0) return { ...base, error: 'Worker Stellar account not found' };
       paymentId = ins.rows[0].id;
-    } catch (err: any) {
-      if (err?.code === '23505' && idempotencyKey) {
+    } catch (err) {
+      if (isUniqueViolation(err) && idempotencyKey) {
         // Lost the insert race to a concurrent identical request — re-fetch and
         // report the same conflict a slightly-later lookup would have found.
         return { ...base, error: 'Payment with this idempotency key is already being processed', httpStatus: 409 };
@@ -256,7 +256,7 @@ async function executePayoutInner(opts: {
         // enterprise spent to fund this payout (the discovery-time path quote),
         // not the network fee.
         feePaidXlm = result.sourceAmountXlm;
-      } catch (pathErr: any) {
+      } catch (pathErr) {
         // If the destination lacks a trustline (op_no_trust / op_no_destination),
         // fall back to a claimable XLM balance the worker can claim when ready.
         // Horizon refused the path payment outright, so nothing landed; its stored hash is replaced below.
@@ -292,7 +292,7 @@ async function executePayoutInner(opts: {
         paymentStatus = 'pending_claim';
       }
     }
-  } catch (err: any) {
+  } catch (err) {
     if (err instanceof stellar.SubmitOutcomeUnknownError) {
       // Not a failure: the transaction may still land, and a 'failed' row would let a same-key retry pay twice.
       // 'submitted' makes retries answer 409 until the watchdog has read the outcome off the chain.
@@ -373,7 +373,7 @@ export async function executePayout(opts: Parameters<typeof executePayoutInner>[
 
 export interface BatchItem { workerId: string; amountUsd: number; memo?: string }
 
-const reply = (httpStatus: number, body: Record<string, unknown>) => ({ httpStatus, body });
+const reply = (httpStatus: number, body: Record<string, unknown>): { httpStatus: number; body: Record<string, unknown> } => ({ httpStatus, body });
 
 /**
  * Runs a validated batch for an enterprise and returns the HTTP answer. Shared by POST /payouts/batch and the payroll
@@ -417,7 +417,7 @@ export async function runBatchPayout(
            FROM payments WHERE batch_id = $1 ORDER BY created_at`,
         [row.id],
       );
-      const v = batchVerdict(cached.rows.map((r: { status: string }) => r.status), normalized.length);
+      const v = batchVerdict(cached.rows.map((r) => r.status), normalized.length);
       return reply(v.failedCount === 0 && v.awaitingCount === 0 ? 201 : 207, {
         batchId: row.id, status: row.status, totalRequested,
         completedCount: v.movedCount, failedCount: v.failedCount, submittedCount: v.awaitingCount, pendingClaimCount: v.pendingClaimCount,
@@ -435,8 +435,8 @@ export async function runBatchPayout(
       [enterpriseId, totalRequested, normalized.length, idempotencyKey ?? null, idempotencyKey ? batchPayloadHash : null],
     );
     batchId = batchRes.rows[0].id as string;
-  } catch (err: any) {
-    if (err?.code === '23505' && idempotencyKey) {
+  } catch (err) {
+    if (isUniqueViolation(err) && idempotencyKey) {
       return reply(409, { error: 'Batch with this idempotency key is already being processed' });
     }
     throw err;

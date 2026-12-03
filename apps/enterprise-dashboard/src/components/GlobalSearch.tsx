@@ -14,7 +14,7 @@ interface SearchResults {
 
 const EMPTY: SearchResults = { workers: [], payments: [] };
 
-export default function GlobalSearch() {
+export default function GlobalSearch(): JSX.Element {
   const dc = useDisplayCurrency();
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();

@@ -39,7 +39,7 @@ function milestoneBadge(m: Escrow['milestones'][number]): ['completed' | 'failed
   return MILESTONE_BADGE[m.status];
 }
 
-const txLink = (hash: string) => `${EXPLORER}/tx/${hash}`;
+const txLink = (hash: string): string => `${EXPLORER}/tx/${hash}`;
 
 function EscrowDetailDrawer({
   escrow, acting, onApprove, onReject, onRefund, onClose,
@@ -50,7 +50,7 @@ function EscrowDetailDrawer({
   onReject: (escrow: Escrow, idx: number) => void;
   onRefund: (escrow: Escrow) => void;
   onClose: () => void;
-}) {
+}): JSX.Element | null {
   const dc = useDisplayCurrency();
   // Keep the last non-null escrow so content stays put during SlideOver's
   // slide-out animation (same pattern as ScheduleDetailModal).
@@ -168,7 +168,7 @@ function EscrowDetailDrawer({
   );
 }
 
-export default function Escrows() {
+export default function Escrows(): JSX.Element {
   const dc = useDisplayCurrency();
   const [escrows, setEscrows] = useState<Escrow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -191,7 +191,7 @@ export default function Escrows() {
   const [acting, setActing] = useState(false);
   const [failure, setFailure] = useState<{ message: string; kind: ApiErrorKind } | null>(null);
 
-  function load() {
+  function load(): void {
     setFailure(null);
     listEscrows()
       .then((list) => {
@@ -213,18 +213,18 @@ export default function Escrows() {
   // Escrows lock USDC, so the dollars the employer types are exactly what is locked: no exchange rate involved.
   const totalUsd = rows.reduce((s, r) => s + (Number(r.amountUsd) || 0), 0);
 
-  function updateRow(i: number, patch: Partial<MilestoneRow>) {
+  function updateRow(i: number, patch: Partial<MilestoneRow>): void {
     setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
   }
 
-  function closeForm() {
+  function closeForm(): void {
     setFormOpen(false);
     setWorkerId('');
     setRows([{ description: '', amountUsd: '' }]);
     setExpiresAt('');
   }
 
-  async function handleCreate(e: FormEvent) {
+  async function handleCreate(e: FormEvent): Promise<void> {
     e.preventDefault();
     setSubmitting(true);
     // A retry of the same form resends the exact payload it first sent, with the same key, so the server replays it
@@ -251,7 +251,7 @@ export default function Escrows() {
       pendingCreateRef.current = null;
       closeForm();
       load();
-    } catch (err: any) {
+    } catch (err) {
       // A definite refusal means nothing was locked: the next try is a new escrow. Otherwise keep the key for a retry.
       if (isFinalPayoutError(err)) pendingCreateRef.current = null;
       toast.error(apiErrorMessage(err, 'Failed to create escrow'));
@@ -260,14 +260,14 @@ export default function Escrows() {
     }
   }
 
-  async function confirmApprove() {
+  async function confirmApprove(): Promise<void> {
     if (!pendingApprove) return;
     setActing(true);
     try {
       await approveMilestone(pendingApprove.escrow.id, pendingApprove.idx);
       toast.success('Milestone approved — the worker can now claim it');
       load();
-    } catch (err: any) {
+    } catch (err) {
       toast.error(apiErrorMessage(err, 'Failed to approve milestone'));
     } finally {
       setActing(false);
@@ -275,14 +275,14 @@ export default function Escrows() {
     }
   }
 
-  async function confirmRefund() {
+  async function confirmRefund(): Promise<void> {
     if (!pendingRefund) return;
     setActing(true);
     try {
       const { refunded, tokenCode } = await refundEscrow(pendingRefund.id);
       toast.success(`${dc.format(refunded, tokenCode)} refunded to your wallet`);
       load();
-    } catch (err: any) {
+    } catch (err) {
       toast.error(apiErrorMessage(err, 'Failed to refund escrow'));
     } finally {
       setActing(false);
@@ -290,8 +290,8 @@ export default function Escrows() {
     }
   }
 
-  const claimedCount = (e: Escrow) => e.milestones.filter((m) => m.status === 'claimed').length;
-  const isExpired = (e: Escrow) => new Date(e.expiresAt) < new Date();
+  const claimedCount = (e: Escrow): number => e.milestones.filter((m) => m.status === 'claimed').length;
+  const isExpired = (e: Escrow): boolean => new Date(e.expiresAt) < new Date();
 
   if (loading) return <SkeletonPage />;
   // Only a first load that failed replaces the page; a failed refresh after an action keeps what is on screen.

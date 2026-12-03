@@ -218,7 +218,7 @@ const sections = [
   },
 ];
 
-export default function Terms() {
+export default function Terms(): JSX.Element {
   return (
     <>
       <Helmet>
