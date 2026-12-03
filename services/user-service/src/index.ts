@@ -972,7 +972,7 @@ app.get('/users/me/export', async (req, res, next) => {
     const [profile, company, memberships, passkeys, notifications] = await Promise.all([
       query(
         `SELECT id, email, role, status, first_name, last_name, phone, country, preferred_currency,
-                stellar_public_key, kyc_status, recovered_at, created_at, updated_at
+                stellar_public_key, recovered_at, created_at, updated_at
            FROM users WHERE id = $1`,
         [userId],
       ),

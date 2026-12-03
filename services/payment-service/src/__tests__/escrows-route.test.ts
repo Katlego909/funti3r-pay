@@ -185,8 +185,10 @@ describe('milestone approve and claim', () => {
     expect(res.status).toBe(200);
     expect(res.body.txHash).toBe('tx-approve');
     // The approval transaction is kept so it can be shown and linked later.
-    const write = vi.mocked(query).mock.calls.find(([sql]) => /approve_tx_hash = \$3/.test(sql));
+    const write = vi.mocked(query).mock.calls.find(([sql]) => /approve_tx_hash = COALESCE\(approve_tx_hash, \$3\)/.test(sql));
     expect(write?.[1]).toEqual([ESCROW_ID, 0, 'tx-approve']);
+    // The mirror only moves forward: it must not undo what the reconciler already saw (a claim, a refund).
+    expect(write?.[0]).toMatch(/status IN \('pending', 'approved', 'claimed'\)/);
     // ...and the approval is on the audit trail: who, what, which record, and the request it came in on.
     const audited = vi.mocked(query).mock.calls.find(([sql]) => /INSERT INTO audit_events/.test(sql));
     expect(audited?.[1]).toEqual([
@@ -213,6 +215,10 @@ describe('milestone approve and claim', () => {
     const res = await request(app).post(`/escrows/${ESCROW_ID}/milestones/0/claim`).set(workerHeaders);
     expect(res.status).toBe(200);
     expect(res.body.txHash).toBe('tx-claim');
+    // Mirrors a claim the chain already paid; a milestone the reconciler saw refunded is never overwritten.
+    const write = vi.mocked(query).mock.calls.find(([sql]) => /claim_tx_hash = COALESCE\(claim_tx_hash, \$3\)/.test(sql));
+    expect(write?.[1]).toEqual([ESCROW_ID, 0, 'tx-claim']);
+    expect(write?.[0]).toMatch(/status IN \('approved', 'claimed'\)/);
   });
 
   it('403s a claim from an enterprise account', async () => {

@@ -44,14 +44,17 @@ export async function closeAccount(
   requestId: string | undefined,
   deps: ClosureDeps,
 ): Promise<CloseResult> {
-  // Checked before the transaction: the payment-service answer reads Horizon, which must not hold row locks open.
-  // Once the row says 'closed', payment-service stops treating the user as a payee, so nothing new can arrive after.
-  const blockers = await closureBlockers(userId, deps);
-  if (blockers.length > 0) return { closed: false, blockers };
-
-  await deps.transaction(async (client) => {
+  // Everything happens under one lock on the user's row, checks included. payment-service records a payout to a user
+  // under a share lock on that same row (and only while it is not closed), so a payout either committed before this
+  // lock was granted, and the check below sees it, or waits for the commit and is refused. Holding the lock across the
+  // payment-service answer (which reads Horizon) is the price; only this user's own close request ever takes it.
+  return deps.transaction(async (client): Promise<CloseResult> => {
     const user = (await client.query('SELECT email, status FROM users WHERE id = $1 FOR UPDATE', [userId])).rows[0];
-    if (!user || user.status === 'closed') return;
+    if (!user || user.status === 'closed') return { closed: true };
+
+    const blockers = await closureBlockers(userId, { ...deps, query: client.query });
+    if (blockers.length > 0) return { closed: false, blockers };
+
     const email: string = user.email;
 
     await client.query(
@@ -79,6 +82,6 @@ export async function closeAccount(
        VALUES ($1::uuid, $2, 'account_closed', 'user', $1::text, NULL, $3)`,
       [userId, actorRole, requestId ?? null],
     );
+    return { closed: true };
   });
-  return { closed: true };
 }

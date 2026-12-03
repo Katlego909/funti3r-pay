@@ -15,3 +15,13 @@ export function fromStroops(stroops: bigint): string {
   const frac = (stroops % 10_000_000n).toString().padStart(7, '0');
   return `${whole}.${frac}`;
 }
+
+/** Adds amounts exactly: each is rounded to the 7 places Stellar holds, then summed as whole stroops. Not a float sum. */
+export function sumAmounts(amounts: Array<string | number>): number {
+  return Number(fromStroops(amounts.reduce<bigint>((sum, a) => sum + toStroops(Number(a).toFixed(7)), 0n)));
+}
+
+/** An amount as the plain decimal text Stellar takes. String(1e-7) is "1e-7", which Horizon rejects. */
+export function formatAmount(amount: number): string {
+  return amount.toFixed(7);
+}

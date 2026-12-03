@@ -304,6 +304,25 @@ describe('executePayout — idempotency state machine', () => {
     expect(stellar.sendPayment).not.toHaveBeenCalled();
   });
 
+  it('records nothing and sends nothing when the payee was closed after the earlier checks', async () => {
+    vi.mocked(query).mockImplementation(
+      createQueryMock([
+        HANDLER_NO_EXISTING_IDEMPOTENCY_ROW,
+        HANDLER_WORKER_FOUND,
+        // The insert is conditional on the payee's row (share-locked, not closed); a closed payee yields no row.
+        { match: /INSERT INTO payments/, handler: () => ({ rows: [] }) },
+      ]),
+    );
+
+    const result = await executePayout({ ...baseOpts, amountNum: AMOUNT, asset: ASSET, idempotencyKey: KEY });
+
+    expect(result.status).toBe('failed');
+    expect(result.paymentId).toBeUndefined();
+    expect(result.error).toBe('Worker Stellar account not found');
+    expect(stellar.sendPayment).not.toHaveBeenCalled();
+    expect(stellar.payExactWithXlm).not.toHaveBeenCalled();
+  });
+
   it('a concurrent insert race (23505) is reported as 409, not a generic failure', async () => {
     vi.mocked(query).mockImplementation(
       createQueryMock([

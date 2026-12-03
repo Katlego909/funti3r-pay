@@ -4,6 +4,7 @@ import { AppError, createLogger, forwardedHeaders, retryRead, decryptFromString,
 import { ComplianceBlockedError } from './lib/clearance.js';
 import { metrics, payoutsTotal } from './lib/metrics.js';
 import { audit } from './lib/audit.js';
+import { formatAmount, sumAmounts } from './lib/amounts.js';
 import { payoutBody, batchPayoutBody } from './lib/schemas.js';
 import { query, getRedis, notify, recoveryHold } from '@funti3r/database';
 import * as stellar from './lib/stellar.js';
@@ -309,12 +310,20 @@ async function executePayoutInner(opts: {
     paymentId = resumingPaymentId;
   } else {
     try {
+      // Recorded under a share lock on the payee's user row, and only while they are not closed: closing an account
+      // (user-service) holds that row's exclusive lock while it checks nothing is on its way, then destroys the key.
+      // So this payout either commits first and that check sees it, or waits and is refused. Money sent to a closed
+      // account could never be spent.
       const ins = await query(
         `INSERT INTO payments (enterprise_id, worker_id, amount, currency, status, stellar_destination, description, batch_id, idempotency_key, payload_hash)
-           VALUES ($1, $2, $3, $4, 'initiated', $5, $6, $7, $8, $9)
+           SELECT $1::uuid, u.id, $3::numeric, $4, 'initiated', $5, $6, $7::uuid, $8, $9
+             FROM users u
+            WHERE u.id = $2::uuid AND u.status IS DISTINCT FROM 'closed'
+              FOR SHARE OF u
          RETURNING id`,
         [enterpriseId, workerId, amountNum, asset, destination, memo ?? null, batchId ?? null, idempotencyKey ?? null, idempotencyKey ? payloadHash : null],
       );
+      if (ins.rows.length === 0) return { ...base, error: 'Worker Stellar account not found' };
       paymentId = ins.rows[0].id;
     } catch (err: any) {
       if (err?.code === '23505' && idempotencyKey) {
@@ -353,14 +362,14 @@ async function executePayoutInner(opts: {
 
     if (def.kind === 'native') {
       // Direct native XLM payment.
-      txHash = await stellar.sendPayment(sourceSecret, destination, String(amountNum), 'XLM', undefined, memoHash, recordIntent);
+      txHash = await stellar.sendPayment(sourceSecret, destination, formatAmount(amountNum), 'XLM', undefined, memoHash, recordIntent);
     } else {
       // Issued asset (USDC or local currency): the worker needs a trustline to it (sponsored when they hold no XLM).
       if (workerSecret) await stellar.ensureTrustline(workerSecret, def.code, def.issuer!);
 
       try {
         const result = await stellar.payExactWithXlm(
-          sourceSecret, destination, def.code, def.issuer!, String(amountNum), 0.05, memoHash, { onSigned: recordIntent },
+          sourceSecret, destination, def.code, def.issuer!, formatAmount(amountNum), 0.05, memoHash, { onSigned: recordIntent },
         );
         txHash = result.hash;
         // Despite the column name, payments.fee_paid_xlm holds the TOTAL XLM the
@@ -565,7 +574,7 @@ export async function runBatchPayout(
   const { secret, error } = await resolveEnterpriseSecret(enterpriseId);
   if (error) return reply(400, { error });
 
-  const totalRequested = normalized.reduce((s, i) => s + i.amountUsd, 0);
+  const totalRequested = sumAmounts(normalized.map((i) => i.amountUsd));
 
   // ── Idempotency ────────────────────────────────────────────────────────────
   // Deliberately no item-level auto-resume of partial/failed batches — an
@@ -691,10 +700,7 @@ export async function runBatchPayout(
   const v = batchVerdict(results.map((r) => r.status));
 
   // Sum USD (not raw amounts, which can be in different currencies per item). A claimable balance moved money too.
-  const movedUsdTotal = normalized.reduce(
-    (sum, item, i) => (isMoneyMoved(results[i].status) ? sum + item.amountUsd : sum),
-    0,
-  );
+  const movedUsdTotal = sumAmounts(normalized.filter((_, i) => isMoneyMoved(results[i].status)).map((item) => item.amountUsd));
   // Items that failed a check before anything was sent have no payments row; keep why on the batch, or the reason is
   // gone once this request answers.
   const unsent = normalized

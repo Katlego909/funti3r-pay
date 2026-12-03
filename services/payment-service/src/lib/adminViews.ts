@@ -2,7 +2,7 @@
  * The platform admin's view of money: one account's wallet and history, platform-wide lists, what is stuck or failing,
  * and the audit trail. Read by the admin console through /admin (admin-only at the gateway and in this service).
  *
- * Columns are always named: never SELECT * here (payments still carries a legacy stellar_source_secret column).
+ * Columns are always named: never SELECT * here.
  */
 import { oneOf, pageOf, where } from '@funti3r/database';
 import { escapeLike, isUuid } from '@funti3r/shared-utils';

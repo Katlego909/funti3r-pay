@@ -307,8 +307,12 @@ router.post('/:id/milestones/:idx/approve', recoveryHold(), async (req: Request,
 
     const hash = await escrow.approveMilestone(secret, BigInt(row.onchain_escrow_id), idx);
     await query(
-      `UPDATE escrow_milestones SET status = 'approved', approved_at = NOW(), approve_tx_hash = $3
-        WHERE escrow_id = $1 AND idx = $2`,
+      // The chain already holds the approval; this only mirrors it. The reconciler may have mirrored it first (or even
+      // seen the claim), so the status only moves forward and the hash is kept if it was already recorded.
+      `UPDATE escrow_milestones
+          SET status = CASE WHEN status = 'pending' THEN 'approved' ELSE status END,
+              approved_at = COALESCE(approved_at, NOW()), approve_tx_hash = COALESCE(approve_tx_hash, $3)
+        WHERE escrow_id = $1 AND idx = $2 AND status IN ('pending', 'approved', 'claimed')`,
       [id, idx, hash],
     );
 
@@ -474,8 +478,10 @@ router.post('/:id/milestones/:idx/claim', async (req: Request, res: Response, ne
 
     const hash = await escrow.claimMilestone(decryptFromString(stored), BigInt(row.onchain_escrow_id), idx);
     await query(
-      `UPDATE escrow_milestones SET status = 'claimed', claimed_at = NOW(), claim_tx_hash = $3
-        WHERE escrow_id = $1 AND idx = $2`,
+      // Mirrors a claim the chain has already paid; never overwrites a milestone the reconciler saw refunded.
+      `UPDATE escrow_milestones
+          SET status = 'claimed', claimed_at = COALESCE(claimed_at, NOW()), claim_tx_hash = COALESCE(claim_tx_hash, $3)
+        WHERE escrow_id = $1 AND idx = $2 AND status IN ('approved', 'claimed')`,
       [id, idx, hash],
     );
     await finalizeEscrowStatus(id);
