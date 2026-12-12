@@ -24,6 +24,19 @@ describe('request bodies are checked before any handler or database sees them', 
     expect((await request(app).post('/payouts').set(enterprise).send({ workerId: WORKER_ID, amountUsd: 5, idempotencyKey: 'k'.repeat(129) })).status).toBe(400);
   });
 
+  it('money-moving writes without an idempotency key are refused, so a retry can never pay twice', async () => {
+    const expiresAt = new Date(Date.now() + 86_400_000).toISOString();
+    for (const [path, body] of [
+      ['/payouts', { workerId: WORKER_ID, amountUsd: 5 }],
+      ['/payouts/batch', { items: [{ workerId: WORKER_ID, amountUsd: 1 }] }],
+      ['/escrows', { workerId: WORKER_ID, milestones: [{ amount: 1 }], expiresAt }],
+    ] as const) {
+      const res = await request(app).post(path).set(enterprise).send(body);
+      expect(res.status, path).toBe(400);
+      expect(res.body.issues[0].path, path).toBe('idempotencyKey');
+    }
+  });
+
   it('permission checks come first: someone who may not pay anyone gets a 403 whatever they send', async () => {
     const res = await request(app).post('/payouts').set(worker).send({ workerId: 'garbage' });
     expect(res.status).toBe(403);

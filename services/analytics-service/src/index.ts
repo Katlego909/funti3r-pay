@@ -8,7 +8,7 @@ import { initPostgres, runInitialMigrations, query, withAdvisoryLock } from '@fu
 const logger = createLogger('AnalyticsService');
 installProcessHandlers(logger);
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '100kb' }));
 app.use(requireGatewayIdentity());
 // The gateway already admits only platform admins here. A request with no identity at all is another service on the
 // internal network; one that carries an identity must be an admin, so this service is safe even if it is ever exposed
@@ -193,12 +193,8 @@ async function createFuturePartitions(monthsAhead: number): Promise<void> {
   const now = new Date();
   for (let i = 0; i < monthsAhead; i++) {
     const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + i, 1));
-    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + i + 1, 1));
-    const suffix = `${start.getUTCFullYear()}m${String(start.getUTCMonth() + 1).padStart(2, '0')}`;
-    await query(
-      `CREATE TABLE IF NOT EXISTS events_y${suffix} PARTITION OF events
-       FOR VALUES FROM ('${start.toISOString().slice(0, 10)}') TO ('${end.toISOString().slice(0, 10)}')`,
-    );
+    // The database function does the DDL with the owner's rights (migration 037): this service's role cannot.
+    await query('SELECT ensure_events_partition($1::date)', [start.toISOString().slice(0, 10)]);
   }
 }
 

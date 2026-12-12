@@ -25,6 +25,14 @@ const ANALYTICS_URL   = process.env.ANALYTICS_SERVICE_URL  || 'http://localhost:
 // Single source of truth for which frontend origins may talk to this gateway —
 // used both for CORS and for the returnTo redirect allowlist below, so the
 // two controls can't drift out of sync with each other.
+if (process.env.NODE_ENV === 'production' && !process.env.ALLOWED_ORIGINS) {
+  throw new Error('ALLOWED_ORIGINS must be set in production: the localhost defaults must never serve real traffic');
+}
+if (process.env.NODE_ENV === 'development' && process.env.PUBLIC_ORIGIN?.startsWith('https://')) {
+  // Development switches the global and auth rate limits off; a public https origin means this is not a dev machine.
+  throw new Error('NODE_ENV=development with a public https PUBLIC_ORIGIN: refusing to start with rate limits off');
+}
+
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS?.split(',') ?? [
   'http://localhost:3100', // the dashboard
   'http://localhost:3102',
@@ -56,13 +64,27 @@ app.use(stripApiPrefix);
 
 // ── Rate limiting ─────────────────────────────────────────────────────────────
 // Every limiter counts in Redis, so a limit holds across gateway instances instead of multiplying with them. If Redis
-// is down a request is served rather than refused: a cache outage must not become a full outage.
+// is down the global limiter serves the request: a cache outage must not become a full outage. The limits that guard
+// sign-in and money-moving writes fail closed instead: with Redis gone they refuse, because an attacker who can take
+// the cache down must not thereby remove brute-force protection.
 
-const redisLimits = (prefix: string): { passOnStoreError: boolean; store: RedisStore } => ({
-  passOnStoreError: true,
+const LIMIT_STORE_TIMEOUT_MS = 2000;
+async function withTimeout<T>(run: () => Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([run(), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('rate limit store timed out')), ms); })]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const redisLimits = (prefix: string, failClosed = false): { passOnStoreError: boolean; store: RedisStore } => ({
+  passOnStoreError: !failClosed,
   store: new RedisStore({
     prefix,
-    sendCommand: async (...args: string[]) => (await getRedis()).sendCommand(args),
+    // The Redis client queues commands while it reconnects, so with Redis down a check would wait for ever. A limit that
+    // cannot be read within a moment counts as a store error: the request is served or refused as the limiter decides.
+    sendCommand: (...args: string[]) => withTimeout(async () => (await getRedis()).sendCommand(args), LIMIT_STORE_TIMEOUT_MS),
   }),
 });
 
@@ -81,7 +103,7 @@ const authLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many auth attempts, please wait' },
-  ...redisLimits('rl:auth:'),
+  ...redisLimits('rl:auth:', true),
 });
 
 if (process.env.NODE_ENV !== 'development') {
@@ -106,7 +128,7 @@ const moneyLimiter = rateLimit({
     // ipKeyGenerator collapses an IPv6 address to its /56 so one client cannot dodge the limit by rotating addresses.
     return typeof user === 'string' && user ? `user:${user}` : `ip:${ipKeyGenerator(req.ip ?? 'unknown')}`;
   },
-  ...redisLimits('rl:money:'),
+  ...redisLimits('rl:money:', true),
 });
 
 // A client never gets to say who it is: drop any identity headers it sent (public routes included),

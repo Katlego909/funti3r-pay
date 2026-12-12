@@ -15,7 +15,7 @@ const owner = { 'x-user-id': ENTERPRISE_ID, 'x-user-role': 'enterprise' };
 const CREATION_ID = '77777777-7777-4777-8777-777777777777';
 const ESCROW_ID = '88888888-8888-4888-8888-888888888888';
 const body = (extra: Record<string, unknown> = {}) => ({
-  workerId: WORKER_ID, milestones: [{ amount: 10 }], expiresAt: new Date(Date.now() + 86_400_000).toISOString(), ...extra,
+  idempotencyKey: 'test-key', workerId: WORKER_ID, milestones: [{ amount: 10 }], expiresAt: new Date(Date.now() + 86_400_000).toISOString(), ...extra,
 });
 
 // A real encrypted custodial secret, so the route can open the worker's trustline (test-only key).

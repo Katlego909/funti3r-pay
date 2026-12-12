@@ -25,14 +25,14 @@ beforeEach(() => {
 
 describe('payee must be on the team', () => {
   it('refuses a single payout to someone outside the company, before anything is sent', async () => {
-    const res = await request(app).post('/payouts').set(owner).send({ workerId: WORKER_ID, amount: 5, currency: 'XLM' });
+    const res = await request(app).post('/payouts').set(owner).send({ idempotencyKey: 'test-key', workerId: WORKER_ID, amount: 5, currency: 'XLM' });
     expect(res.status).toBe(403);
     expect(res.body.error).toMatch(/not on your team/);
     expect(stellar.sendPayment).not.toHaveBeenCalled();
   });
 
   it('fails a batch item for someone outside the company without paying them', async () => {
-    const res = await request(app).post('/payouts/batch').set(owner).send({ items: [{ workerId: WORKER_ID, amountUsd: 5 }] });
+    const res = await request(app).post('/payouts/batch').set(owner).send({ idempotencyKey: 'test-key', items: [{ workerId: WORKER_ID, amountUsd: 5 }] });
     expect(res.status).toBe(207);
     expect(res.body.status).toBe('failed');
     expect(res.body.results[0].error).toMatch(/not on your team/);

@@ -9,7 +9,7 @@ import axios from 'axios';
 import { isUniqueViolation, notify, query } from '@funti3r/database';
 import { AppError, createLogger, decryptFromString, ExternalServiceError, forwardedHeaders, retryRead } from '@funti3r/shared-utils';
 import { Asset } from '@stellar/stellar-sdk';
-import { formatAmount, sumAmounts } from './amounts.js';
+import { formatAmount, sumAmounts, toStroops } from './amounts.js';
 import { audit } from './audit.js';
 import { ComplianceBlockedError } from './clearance.js';
 import { companyWorkerIds, isCompanyWorker, NOT_ON_TEAM, ownerCompanyId } from './company.js';
@@ -102,6 +102,11 @@ async function executePayoutInner(opts: {
   const { enterpriseId, sourceSecret, workerId, amountNum, asset, memo, batchId, idempotencyKey, precomputed } = opts;
   const base: PayoutResult = { workerId, amount: amountNum, currency: asset, status: 'failed' };
 
+  // Stellar holds 7 decimal places: an amount below one stroop would be sent as zero and fail on the network.
+  if (!(amountNum > 0) || toStroops(formatAmount(amountNum)) <= 0n) {
+    return { ...base, error: 'The amount is too small to send', httpStatus: 400 };
+  }
+
   const def = getCurrency(asset);
   if (!def) return { ...base, error: `Unsupported currency: ${asset}` };
   if (def.kind !== 'native' && !def.issuer) {
@@ -109,9 +114,8 @@ async function executePayoutInner(opts: {
   }
 
   // ── Idempotency ────────────────────────────────────────────────────────────
-  // A key lets a replayed request (double-click, client retry) short-circuit
-  // instead of submitting a second real Stellar payment. No key → today's
-  // exact behavior (fully backward compatible for callers not yet passing one).
+  // The routes require a key (schemas.ts): a replayed request (double-click, client retry) short-circuits instead of
+  // submitting a second real Stellar payment. Internal callers without one (none today) get no replay protection.
   const payloadHash = payoutPayloadHash(workerId, amountNum, asset);
   let resumingPaymentId: string | undefined;
 

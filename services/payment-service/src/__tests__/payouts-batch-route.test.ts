@@ -44,7 +44,7 @@ describe('POST /payouts/batch — authorization and validation', () => {
     const res = await request(app)
       .post('/payouts/batch')
       .set({ 'x-user-id': ENTERPRISE_ID, 'x-user-role': 'worker' })
-      .send({ items: [{ workerId: WORKER_ID, amountUsd: 1 }] });
+      .send({ idempotencyKey: 'test-key', items: [{ workerId: WORKER_ID, amountUsd: 1 }] });
     expect(res.status).toBe(403);
   });
 
@@ -52,7 +52,7 @@ describe('POST /payouts/batch — authorization and validation', () => {
     const res = await request(app)
       .post('/payouts/batch')
       .set({ 'x-user-id': MEMBER_ID, 'x-user-role': 'enterprise' })
-      .send({ items: [{ workerId: WORKER_ID, amountUsd: 1 }] });
+      .send({ idempotencyKey: 'test-key', items: [{ workerId: WORKER_ID, amountUsd: 1 }] });
     expect(res.status).toBe(403);
     expect(res.body.error).toMatch(/owners and admins/);
   });
@@ -66,20 +66,20 @@ describe('POST /payouts/batch — authorization and validation', () => {
     const res = await request(app)
       .post('/payouts/batch')
       .set({ 'x-user-id': ADMIN_ID, 'x-user-role': 'enterprise' })
-      .send({ items: [{ workerId: WORKER_ID, amountUsd: 1 }] });
+      .send({ idempotencyKey: 'test-key', items: [{ workerId: WORKER_ID, amountUsd: 1 }] });
 
     expect(res.status).toBe(201);
     expect(res.body.status).toBe('completed');
   });
 
   it('400s on an empty items array', async () => {
-    const res = await request(app).post('/payouts/batch').set(enterpriseHeaders).send({ items: [] });
+    const res = await request(app).post('/payouts/batch').set(enterpriseHeaders).send({ idempotencyKey: 'test-key', items: [] });
     expect(res.status).toBe(400);
   });
 
   it('400s when items exceeds 100', async () => {
     const items = Array.from({ length: 101 }, () => ({ workerId: WORKER_ID, amountUsd: 1 }));
-    const res = await request(app).post('/payouts/batch').set(enterpriseHeaders).send({ items });
+    const res = await request(app).post('/payouts/batch').set(enterpriseHeaders).send({ idempotencyKey: 'test-key', items });
     expect(res.status).toBe(400);
   });
 
@@ -87,7 +87,7 @@ describe('POST /payouts/batch — authorization and validation', () => {
     const res = await request(app)
       .post('/payouts/batch')
       .set(enterpriseHeaders)
-      .send({ items: [{ workerId: WORKER_ID, amountUsd: 0 }] });
+      .send({ idempotencyKey: 'test-key', items: [{ workerId: WORKER_ID, amountUsd: 0 }] });
     expect(res.status).toBe(400);
   });
 });
@@ -120,6 +120,7 @@ describe('POST /payouts/batch — per-worker currency conversion', () => {
       .post('/payouts/batch')
       .set(enterpriseHeaders)
       .send({
+        idempotencyKey: 'test-key',
         items: [
           { workerId: USDC_WORKER, amountUsd: 10 },
           { workerId: ZAR_WORKER, amountUsd: 10 },
@@ -159,6 +160,7 @@ describe('POST /payouts/batch — per-worker currency conversion', () => {
       .post('/payouts/batch')
       .set(enterpriseHeaders)
       .send({
+        idempotencyKey: 'test-key',
         items: [
           { workerId: WORKER_ID, amountUsd: 5 },
           { workerId: UNSUPPORTED_WORKER, amountUsd: 5 },
@@ -190,6 +192,7 @@ describe('POST /payouts/batch — per-worker currency conversion', () => {
       .post('/payouts/batch')
       .set(enterpriseHeaders)
       .send({
+        idempotencyKey: 'test-key',
         items: [
           { workerId: USDC_WORKER, amountUsd: 10 },
           { workerId: ZAR_WORKER, amountUsd: 10 },
@@ -215,7 +218,7 @@ describe('POST /payouts/batch — execution and result aggregation', () => {
     const res = await request(app)
       .post('/payouts/batch')
       .set(enterpriseHeaders)
-      .send({ items: [{ workerId: WORKER_ID, amountUsd: 1 }] });
+      .send({ idempotencyKey: 'test-key', items: [{ workerId: WORKER_ID, amountUsd: 1 }] });
 
     expect(res.status).toBe(201);
     expect(res.body.status).toBe('completed');
@@ -235,6 +238,7 @@ describe('POST /payouts/batch — execution and result aggregation', () => {
       .post('/payouts/batch')
       .set(enterpriseHeaders)
       .send({
+        idempotencyKey: 'test-key',
         items: [{ workerId: WORKER_ID, amountUsd: 1 }, { workerId: WORKER_ID, amountUsd: 2 }],
       });
 
@@ -331,6 +335,7 @@ describe('POST /payouts/batch — bulk compliance check (N+1 fix)', () => {
       .post('/payouts/batch')
       .set(enterpriseHeaders)
       .send({
+        idempotencyKey: 'test-key',
         items: [
           { workerId: WORKER_ID, amountUsd: 1 },
           { workerId: WORKER_ID_2, amountUsd: 2 },
@@ -368,6 +373,7 @@ describe('POST /payouts/batch — bulk compliance check (N+1 fix)', () => {
       .post('/payouts/batch')
       .set(enterpriseHeaders)
       .send({
+        idempotencyKey: 'test-key',
         items: [{ workerId: WORKER_ID, amountUsd: 1 }, { workerId: WORKER_ID_2, amountUsd: 2 }],
       });
 
@@ -389,6 +395,7 @@ describe('POST /payouts/batch — bulk compliance check (N+1 fix)', () => {
       .post('/payouts/batch')
       .set(enterpriseHeaders)
       .send({
+        idempotencyKey: 'test-key',
         items: [{ workerId: WORKER_ID, amountUsd: 1 }, { workerId: WORKER_ID_2, amountUsd: 2 }],
       });
 

@@ -33,7 +33,7 @@ const MAX_SCREEN_NAME_LENGTH = 200;
 
 export function createApp({ query, autoApprove, sanctions, validityDays = DEFAULT_VALIDITY_DAYS, provider = createManualProvider({ autoApprove }), inTransaction = (fn) => fn(query) }: Deps): express.Express {
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: '100kb' }));
   app.use(requireGatewayIdentity());
   app.use(requestContext('ComplianceService', metrics.observeRequest));
   app.get('/metrics', metrics.handler);

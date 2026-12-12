@@ -91,6 +91,31 @@ services:
     networks:
       - funti3r-network
 
+  # One-shot: applies pending migrations as the database owner, then (re)creates the runtime role the services use
+  # (packages/database/src/migrations/runtimeRole.ts) and exits. Every service waits for it to finish.
+  migrate:
+    build:
+      context: .
+      dockerfile: services/user-service/Dockerfile
+    container_name: funti3r-migrate
+    restart: "no"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    env_file: .env.local
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://funti3r_dev:${POSTGRES_PASSWORD}@postgres:5432/funti3r_dev
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set}
+    command: ["node", "--conditions=production", "packages/database/dist/migrations/run.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - funti3r-network
+
   # ── Microservices ─────────────────────────────────────────────────────────────
   user-service:
     <<: *service-hardening
@@ -102,13 +127,17 @@ services:
     environment:
       # .env.local is loaded first; this wins, so a stack started from the production file can never run in development mode.
       NODE_ENV: production
-      DATABASE_URL: postgresql://funti3r_dev:${POSTGRES_PASSWORD}@postgres:5432/funti3r_dev
+      # The runtime role: reads and writes rows, cannot change the schema. The migrate step (below) owns that.
+      DATABASE_URL: postgresql://funti3r_app:${APP_DB_PASSWORD}@postgres:5432/funti3r_dev
+      MIGRATIONS_EXTERNAL: "true"
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       USER_SERVICE_PORT: "3001"
       # The dashboard reaches the gateway through its proxy at /api, so that is where the refresh cookie must be sent.
       REFRESH_COOKIE_PATH: /api/auth
       PAYMENT_SERVICE_URL: http://payment-service:3002
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:
@@ -131,13 +160,17 @@ services:
     environment:
       # .env.local is loaded first; this wins, so a stack started from the production file can never run in development mode.
       NODE_ENV: production
-      DATABASE_URL: postgresql://funti3r_dev:${POSTGRES_PASSWORD}@postgres:5432/funti3r_dev
+      # The runtime role: reads and writes rows, cannot change the schema. The migrate step (below) owns that.
+      DATABASE_URL: postgresql://funti3r_app:${APP_DB_PASSWORD}@postgres:5432/funti3r_dev
+      MIGRATIONS_EXTERNAL: "true"
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       PAYMENT_SERVICE_PORT: "3002"
       COMPLIANCE_SERVICE_URL: http://compliance-service:3003
       # The Stellar network (STELLAR_NETWORK, STELLAR_HORIZON_URL, STELLAR_SOROBAN_URL) comes from .env.local; the services
       # refuse to start on MAINNET without explicit endpoints.
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:
@@ -160,11 +193,15 @@ services:
     environment:
       # .env.local is loaded first; this wins, so a stack started from the production file can never run in development mode.
       NODE_ENV: production
-      DATABASE_URL: postgresql://funti3r_dev:${POSTGRES_PASSWORD}@postgres:5432/funti3r_dev
+      # The runtime role: reads and writes rows, cannot change the schema. The migrate step (below) owns that.
+      DATABASE_URL: postgresql://funti3r_app:${APP_DB_PASSWORD}@postgres:5432/funti3r_dev
+      MIGRATIONS_EXTERNAL: "true"
       COMPLIANCE_SERVICE_PORT: "3003"
       # Reviewed approvals by default; only the local override turns testnet auto-approval on.
       COMPLIANCE_AUTO_APPROVE: ${COMPLIANCE_AUTO_APPROVE:-false}
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
     healthcheck:
@@ -185,9 +222,13 @@ services:
     environment:
       # .env.local is loaded first; this wins, so a stack started from the production file can never run in development mode.
       NODE_ENV: production
-      DATABASE_URL: postgresql://funti3r_dev:${POSTGRES_PASSWORD}@postgres:5432/funti3r_dev
+      # The runtime role: reads and writes rows, cannot change the schema. The migrate step (below) owns that.
+      DATABASE_URL: postgresql://funti3r_app:${APP_DB_PASSWORD}@postgres:5432/funti3r_dev
+      MIGRATIONS_EXTERNAL: "true"
       ANALYTICS_SERVICE_PORT: "3004"
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
     healthcheck:
@@ -208,7 +249,9 @@ services:
     environment:
       # .env.local is loaded first; this wins, so a stack started from the production file can never run in development mode.
       NODE_ENV: production
-      DATABASE_URL: postgresql://funti3r_dev:${POSTGRES_PASSWORD}@postgres:5432/funti3r_dev
+      # The runtime role: reads and writes rows, cannot change the schema. The migrate step (below) owns that.
+      DATABASE_URL: postgresql://funti3r_app:${APP_DB_PASSWORD}@postgres:5432/funti3r_dev
+      MIGRATIONS_EXTERNAL: "true"
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       API_PORT: "3000"
       USER_SERVICE_URL: http://user-service:3001
@@ -218,10 +261,16 @@ services:
       ALLOWED_ORIGINS: ${PUBLIC_ORIGIN:-http://localhost:3100}
       TRUST_PROXY_HOPS: "2"
     depends_on:
-      - user-service
-      - payment-service
-      - compliance-service
-      - analytics-service
+      migrate:
+        condition: service_completed_successfully
+      user-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
+      compliance-service:
+        condition: service_started
+      analytics-service:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health >/dev/null || exit 1"]
       interval: 15s
