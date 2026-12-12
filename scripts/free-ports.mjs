@@ -1,5 +1,9 @@
 // Frees the project's dev ports before `pnpm dev` starts.
 // Runs automatically as the root `predev` script (pnpm runs pre* hooks).
+//
+// The same ports are used by the Docker stack and by `pnpm dev`, so only one of the two can own them at a time:
+// this stops the Docker app containers first (Postgres and Redis stay up, both modes need them), then kills any host
+// process left on the ports. `--host-only` skips the Docker step; `pnpm docker:up` uses it before starting the stack.
 // Cross-platform: uses netstat/taskkill on Windows, lsof/kill elsewhere.
 import { execSync } from 'node:child_process';
 import os from 'node:os';
@@ -45,6 +49,21 @@ function processName(pid) {
     return execSync(`ps -p ${pid} -o comm=`, { encoding: 'utf8' }).trim().split('/').pop();
   } catch {
     return '';
+  }
+}
+
+// The app containers of docker-compose.yml. Postgres and Redis are left running: `pnpm dev` needs them too.
+const DOCKER_APPS = ['api-gateway', 'user-service', 'payment-service', 'compliance-service', 'analytics-service', 'enterprise-dashboard', 'admin-dashboard'];
+
+if (!process.argv.includes('--host-only')) {
+  try {
+    const running = execSync(`docker compose ps --status running -q ${DOCKER_APPS.join(' ')}`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    if (running) {
+      execSync(`docker compose stop ${DOCKER_APPS.join(' ')}`, { stdio: 'ignore' });
+      console.log('free-ports: stopped the Docker app containers (Postgres and Redis stay up)');
+    }
+  } catch {
+    // Docker is not installed or not running: nothing of ours holds the ports through it.
   }
 }
 
