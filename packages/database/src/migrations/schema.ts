@@ -19,6 +19,13 @@ export async function runInitialMigrations(migrationsDir?: string): Promise<void
     return;
   }
 
+  // Services that run as the no-DDL runtime role (MIGRATIONS_EXTERNAL=true) never apply migrations: the one-shot
+  // `migrate` step did, as the owner. They only check it finished, so a service never starts on an old schema.
+  if (process.env.MIGRATIONS_EXTERNAL === 'true') {
+    await assertMigrationsApplied(migrationsDir);
+    return;
+  }
+
   const pool = await getPostgres();
   const client = await pool.connect();
 
@@ -78,4 +85,15 @@ export async function runInitialMigrations(migrationsDir?: string): Promise<void
     await client.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK_KEY]);
     client.release();
   }
+}
+
+async function assertMigrationsApplied(migrationsDir: string): Promise<void> {
+  const applied = new Set(
+    (await (await getPostgres()).query('SELECT filename FROM _migrations')).rows.map((r: { filename: string }) => r.filename),
+  );
+  const pending = readdirSync(migrationsDir).filter((f) => f.endsWith('.sql') && !applied.has(f)).sort();
+  if (pending.length > 0) {
+    throw new Error(`Migrations are applied by the migrate step (MIGRATIONS_EXTERNAL=true) but ${pending.length} are pending: ${pending.join(', ')}`);
+  }
+  logger.info('Schema is up to date (migrations are applied by the migrate step)');
 }
