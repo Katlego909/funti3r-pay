@@ -8,6 +8,9 @@ RUN corepack enable && corepack prepare pnpm@9 --activate
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
 COPY packages/ ./packages/
 COPY apps/enterprise-dashboard/ ./apps/enterprise-dashboard/
+# Local env files (e.g. .env.production.local, which the marketing deploy uses) must not shape this image's build:
+# .dockerignore is not tracked, so a fresh clone or CI would copy them in.
+RUN find apps/enterprise-dashboard -maxdepth 1 -name '.env*' ! -name '.env.example' -delete
 
 # --ignore-scripts: this is a static browser bundle, so no dependency needs an install-time script, and skipping them
 # keeps a compromised package from running code on the build machine. esbuild/vite resolve their platform binary from
