@@ -76,7 +76,7 @@ describe('a closed account is not a payee', () => {
     const res = await request(app)
       .post('/payouts')
       .set({ 'x-user-id': ENTERPRISE_ID, 'x-user-role': 'enterprise' })
-      .send({ workerId: WORKER_ID, amount: 5, currency: 'XLM' });
+      .send({ idempotencyKey: 'test-key', workerId: WORKER_ID, amount: 5, currency: 'XLM' });
 
     expect(res.status).toBe(404);
     expect(stellar.sendPayment).not.toHaveBeenCalled();

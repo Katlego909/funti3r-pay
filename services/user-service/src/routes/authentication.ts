@@ -109,7 +109,7 @@ const loginFinishHandler = async (req: express.Request, res: express.Response): 
       expectedChallenge: session.challenge,
       expectedOrigin: clientOrigin,
       expectedRPID: RP_ID,
-      requireUserVerification: false,
+      requireUserVerification: true,
       credential: {
         id: Buffer.from(credential_id, 'base64').toString('base64url'),
         publicKey: Buffer.from(public_key, 'base64'),

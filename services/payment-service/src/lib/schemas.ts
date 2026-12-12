@@ -29,12 +29,12 @@ export const payoutBody = z.object({
   amountUsd: amountLike.optional(),
   currency: z.string().max(12).optional(),
   memo: memo.optional(),
-  idempotencyKey: idempotencyKey.optional(),
+  idempotencyKey,
 });
 
 export const batchPayoutBody = z.object({
   items: z.array(z.object({ workerId: id, amountUsd: positiveAmount, memo: memo.optional() })).min(1).max(MAX_BATCH_ITEMS),
-  idempotencyKey: idempotencyKey.optional(),
+  idempotencyKey,
 });
 
 export const createScheduleBody = z.object({
@@ -53,5 +53,5 @@ export const createEscrowBody = z.object({
     amount: positiveDecimal,
   })).min(1).max(50),
   expiresAt: z.string().max(40),
-  idempotencyKey: idempotencyKey.optional(),
+  idempotencyKey,
 });

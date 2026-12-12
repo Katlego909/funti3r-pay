@@ -97,25 +97,25 @@ beforeEach(() => {
 describe('POST /escrows — authorization and validation', () => {
   it('403s for worker role', async () => {
     const res = await request(app).post('/escrows').set(workerHeaders)
-      .send({ workerId: WORKER_ID, milestones: [{ amount: 10 }], expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
+      .send({ idempotencyKey: 'test-key', workerId: WORKER_ID, milestones: [{ amount: 10 }], expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
     expect(res.status).toBe(403);
   });
 
   it('403s for a company member — escrow funding is owner/admin-only', async () => {
     const res = await request(app).post('/escrows')
       .set({ 'x-user-id': MEMBER_ID, 'x-user-role': 'enterprise' })
-      .send({ workerId: WORKER_ID, milestones: [{ amount: 10 }], expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
+      .send({ idempotencyKey: 'test-key', workerId: WORKER_ID, milestones: [{ amount: 10 }], expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
     expect(res.status).toBe(403);
     expect(res.body.error).toMatch(/owners and admins/);
   });
 
   it('400s on empty milestones and on a past expiry', async () => {
     const noMilestones = await request(app).post('/escrows').set(enterpriseHeaders)
-      .send({ workerId: WORKER_ID, milestones: [], expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
+      .send({ idempotencyKey: 'test-key', workerId: WORKER_ID, milestones: [], expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
     expect(noMilestones.status).toBe(400);
 
     const pastExpiry = await request(app).post('/escrows').set(enterpriseHeaders)
-      .send({ workerId: WORKER_ID, milestones: [{ amount: 10 }], expiresAt: '2020-01-01' });
+      .send({ idempotencyKey: 'test-key', workerId: WORKER_ID, milestones: [{ amount: 10 }], expiresAt: '2020-01-01' });
     expect(pastExpiry.status).toBe(400);
   });
 
@@ -128,6 +128,7 @@ describe('POST /escrows — authorization and validation', () => {
     const res = await request(app).post('/escrows')
       .set({ 'x-user-id': ADMIN_ID, 'x-user-role': 'enterprise' })
       .send({
+        idempotencyKey: 'test-key',
         workerId: WORKER_ID,
         milestones: [{ description: 'Design', amount: 25 }, { description: 'Build', amount: 40 }],
         expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
@@ -142,7 +143,7 @@ describe('POST /escrows — authorization and validation', () => {
   });
 
   const createEscrowRequest = () => request(app).post('/escrows').set(enterpriseHeaders)
-    .send({ workerId: WORKER_ID, milestones: [{ amount: 10 }], expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
+    .send({ idempotencyKey: 'test-key', workerId: WORKER_ID, milestones: [{ amount: 10 }], expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
 
   it('502s with a plain message when the contract call fails on-chain', async () => {
     vi.mocked(query).mockImplementation(createQueryMock([
@@ -240,6 +241,7 @@ describe('milestone approve and claim', () => {
 
 describe('compliance gate', () => {
   const body = () => ({
+    idempotencyKey: 'test-key',
     workerId: WORKER_ID,
     milestones: [{ amount: 10 }],
     expiresAt: new Date(Date.now() + 86_400_000).toISOString(),

@@ -120,7 +120,7 @@ const registerFinishHandler = async (req: express.Request, res: express.Response
         expectedChallenge: session.challenge,
         expectedOrigin: clientOrigin,
         expectedRPID: RP_ID,
-        requireUserVerification: false,
+        requireUserVerification: true,
       });
     } catch (verifyErr) {
       // @simplewebauthn/server throws plain Errors (not a distinguishable

@@ -13,7 +13,7 @@ import walletsRouter from './routes/wallets.js';
 const logger = createLogger('PaymentService');
 
 const app: express.Express = express();
-app.use(express.json());
+app.use(express.json({ limit: '100kb' }));
 app.use(requireGatewayIdentity());
 app.use(requestContext('PaymentService', metrics.observeRequest));
 app.get('/metrics', metrics.handler);

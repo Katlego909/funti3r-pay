@@ -30,7 +30,7 @@ describe('POST /payouts — authorization', () => {
     const res = await request(app)
       .post('/payouts')
       .set({ 'x-user-id': ENTERPRISE_ID, 'x-user-role': 'worker' })
-      .send({ enterpriseId: ENTERPRISE_ID, workerId: WORKER_ID, amount: 5, currency: 'XLM' });
+      .send({ idempotencyKey: 'test-key', enterpriseId: ENTERPRISE_ID, workerId: WORKER_ID, amount: 5, currency: 'XLM' });
 
     expect(res.status).toBe(403);
   });
@@ -39,7 +39,7 @@ describe('POST /payouts — authorization', () => {
     const res = await request(app)
       .post('/payouts')
       .set({ 'x-user-id': MEMBER_ID, 'x-user-role': 'enterprise' })
-      .send({ workerId: WORKER_ID, amount: 5, currency: 'XLM' });
+      .send({ idempotencyKey: 'test-key', workerId: WORKER_ID, amount: 5, currency: 'XLM' });
 
     expect(res.status).toBe(403);
     expect(res.body.error).toMatch(/owners and admins/);
@@ -54,7 +54,7 @@ describe('POST /payouts — authorization', () => {
     const res = await request(app)
       .post('/payouts')
       .set({ 'x-user-id': ADMIN_ID, 'x-user-role': 'enterprise' })
-      .send({ workerId: WORKER_ID, amount: 5, currency: 'XLM' });
+      .send({ idempotencyKey: 'test-key', workerId: WORKER_ID, amount: 5, currency: 'XLM' });
 
     expect(res.status).toBe(201);
     expect(res.body.stellarTxHash).toBe('tx-admin-send');
@@ -64,7 +64,7 @@ describe('POST /payouts — authorization', () => {
     const res = await request(app)
       .post('/payouts')
       .set(enterpriseHeaders)
-      .send({ enterpriseId: ENTERPRISE_ID, amount: 5, currency: 'XLM' });
+      .send({ idempotencyKey: 'test-key', enterpriseId: ENTERPRISE_ID, amount: 5, currency: 'XLM' });
 
     expect(res.status).toBe(400);
   });
@@ -75,7 +75,7 @@ describe('POST /payouts — validation', () => {
     const res = await request(app)
       .post('/payouts')
       .set(enterpriseHeaders)
-      .send({ enterpriseId: ENTERPRISE_ID, workerId: WORKER_ID, amount: -5, currency: 'XLM' });
+      .send({ idempotencyKey: 'test-key', enterpriseId: ENTERPRISE_ID, workerId: WORKER_ID, amount: -5, currency: 'XLM' });
 
     expect(res.status).toBe(400);
   });
@@ -84,7 +84,7 @@ describe('POST /payouts — validation', () => {
     const res = await request(app)
       .post('/payouts')
       .set(enterpriseHeaders)
-      .send({ enterpriseId: ENTERPRISE_ID, workerId: WORKER_ID, amount: 5, currency: 'ZZZ' });
+      .send({ idempotencyKey: 'test-key', enterpriseId: ENTERPRISE_ID, workerId: WORKER_ID, amount: 5, currency: 'ZZZ' });
 
     expect(res.status).toBe(400);
   });
@@ -93,7 +93,7 @@ describe('POST /payouts — validation', () => {
     const res = await request(app)
       .post('/payouts')
       .set(enterpriseHeaders)
-      .send({ enterpriseId: ENTERPRISE_ID, workerId: WORKER_ID, amountUsd: 0 });
+      .send({ idempotencyKey: 'test-key', enterpriseId: ENTERPRISE_ID, workerId: WORKER_ID, amountUsd: 0 });
 
     expect(res.status).toBe(400);
   });
@@ -112,7 +112,7 @@ describe('POST /payouts — validation', () => {
     const res = await request(app)
       .post('/payouts')
       .set(enterpriseHeaders)
-      .send({ enterpriseId: ENTERPRISE_ID, workerId: WORKER_ID, amountUsd: 10 });
+      .send({ idempotencyKey: 'test-key', enterpriseId: ENTERPRISE_ID, workerId: WORKER_ID, amountUsd: 10 });
 
     expect(res.status).toBe(201);
     expect(res.body.usdAmount).toBe(10);
@@ -126,7 +126,7 @@ describe('POST /payouts — validation', () => {
     const res = await request(app)
       .post('/payouts')
       .set(enterpriseHeaders)
-      .send({ enterpriseId: ENTERPRISE_ID, workerId: WORKER_ID, amount: 5, currency: 'XLM' });
+      .send({ idempotencyKey: 'test-key', enterpriseId: ENTERPRISE_ID, workerId: WORKER_ID, amount: 5, currency: 'XLM' });
 
     expect(res.status).toBe(400);
   });
@@ -142,7 +142,7 @@ describe('POST /payouts — success and failure mapping', () => {
     const res = await request(app)
       .post('/payouts')
       .set(enterpriseHeaders)
-      .send({ enterpriseId: ENTERPRISE_ID, workerId: WORKER_ID, amount: 5, currency: 'XLM' });
+      .send({ idempotencyKey: 'test-key', enterpriseId: ENTERPRISE_ID, workerId: WORKER_ID, amount: 5, currency: 'XLM' });
 
     expect(res.status).toBe(201);
     expect(res.body.stellarTxHash).toBe('tx-hash-route-success');
@@ -181,7 +181,7 @@ describe('POST /payouts — success and failure mapping', () => {
     const res = await request(app)
       .post('/payouts')
       .set(enterpriseHeaders)
-      .send({ enterpriseId: ENTERPRISE_ID, workerId: WORKER_ID, amount: 5, currency: 'XLM' });
+      .send({ idempotencyKey: 'test-key', enterpriseId: ENTERPRISE_ID, workerId: WORKER_ID, amount: 5, currency: 'XLM' });
 
     expect(res.status).toBe(404);
   });
@@ -197,7 +197,7 @@ describe('POST /payouts — submission without a verdict', () => {
     const res = await request(app)
       .post('/payouts')
       .set(enterpriseHeaders)
-      .send({ workerId: WORKER_ID, amount: 5, currency: 'XLM' });
+      .send({ idempotencyKey: 'test-key', workerId: WORKER_ID, amount: 5, currency: 'XLM' });
 
     expect(res.status).toBe(202);
     expect(res.body.status).toBe('submitted');
