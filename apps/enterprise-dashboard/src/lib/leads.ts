@@ -1,11 +1,11 @@
 /**
- * Lead capture for the marketing site — inserts into the Supabase `leads` table
- * via its REST API. The anon key is public by design; RLS restricts it to
- * INSERT-only on this table.
+ * Lead capture for the marketing site: posts to a Google Apps Script web app
+ * (source in leads-apps-script/Code.gs) that appends to the "Funti3r Pay
+ * Waitlist" sheet. Sent as text/plain so the browser makes a simple request
+ * with no CORS preflight, which Apps Script cannot answer.
  */
 
-const SUPABASE_URL = 'https://qsjntwmoubxfezoxgqbs.supabase.co';
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY ?? '';
+const LEADS_ENDPOINT = import.meta.env.VITE_LEADS_ENDPOINT ?? '';
 
 export type LeadType = 'demo' | 'sales' | 'waitlist';
 
@@ -23,23 +23,19 @@ export interface Lead {
 export type SubmitResult = 'ok' | 'duplicate' | 'error';
 
 export async function submitLead(lead: Lead): Promise<SubmitResult> {
-  if (!SUPABASE_ANON_KEY) {
-    console.warn('VITE_SUPABASE_ANON_KEY is not set — lead not submitted');
+  if (!LEADS_ENDPOINT) {
+    console.warn('VITE_LEADS_ENDPOINT is not set — lead not submitted');
     return 'error';
   }
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/leads`, {
+    const res = await fetch(LEADS_ENDPOINT, {
       method: 'POST',
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-        'Content-Type': 'application/json',
-        Prefer: 'return=minimal',
-      },
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(lead),
     });
-    if (res.status === 409) return 'duplicate'; // waitlist email already registered
-    return res.ok ? 'ok' : 'error';
+    if (!res.ok) return 'error';
+    const { result } = (await res.json()) as { result?: string };
+    return result === 'ok' || result === 'duplicate' ? result : 'error';
   } catch {
     return 'error';
   }
