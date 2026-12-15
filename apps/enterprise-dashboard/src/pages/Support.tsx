@@ -20,11 +20,11 @@ const FAQS = [
   },
   {
     question: 'Why did a payment fail?',
-    answer: "Common causes: insufficient XLM balance for network fees, or the worker's trustline not set up. Check the Payments page for the specific error.",
+    answer: "Common causes: not enough USDC or XLM in your company wallet, or the worker's trustline not set up. Check the Payments page for the specific error.",
   },
   {
-    question: 'How do I top up my XLM balance?',
-    answer: "Send XLM to your account's Stellar address shown on your Profile page. A small reserve (~1–2 XLM) covers network fees.",
+    question: 'How do I add funds to my company wallet?',
+    answer: "On your Profile page, under Wallet, choose Add funds and send USDC (or XLM) on the Stellar network to the address shown. USDC payouts and escrows are paid from the USDC you hold; any shortfall is bought with your XLM. If your wallet holds no XLM, the platform pays the network fees.",
   },
 ];
 

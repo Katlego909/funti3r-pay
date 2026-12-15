@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { HiOutlineArrowTopRightOnSquare } from 'react-icons/hi2';
 import { useAuthStore, api } from '@funti3r/web-core';
-import { CopyButton, StatusBadge } from '@funti3r/ui';
+import { IS_MAINNET, StatusBadge } from '@funti3r/ui';
 import { useDisplayCurrency } from '../hooks/useDisplayCurrency.js';
 import type { WalletResponse } from '../api/wallets.js';
+import AddFunds from './AddFunds.js';
+import AddressBox from './AddressBox.js';
 import './WalletInfo.css';
-import { EXPLORER, IS_MAINNET } from '@funti3r/ui';
 
 interface WalletData extends WalletResponse {
   status?: string;
@@ -67,26 +68,7 @@ export default function WalletInfo(): JSX.Element | null {
         {address && (
           <div className="detail-item">
             <label>Stellar Account</label>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#f7f8fa', border: '1px solid #e8eaed', borderRadius: 8, padding: '8px 12px' }}>
-              <code className="address" style={{ flex: 1, fontSize: '0.78rem', fontFamily: 'monospace', wordBreak: 'break-all', color: 'var(--gray-700)' }}>
-                {address}
-              </code>
-              <CopyButton
-                text={address}
-                title="Copy address"
-                size={15}
-                style={{ padding: '2px 4px', flexShrink: 0 }}
-              />
-              <a
-                href={`${EXPLORER}/account/${address}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="View on Stellar Explorer"
-                style={{ color: 'var(--gray-600)', display: 'flex', flexShrink: 0, padding: '2px 4px' }}
-              >
-                <HiOutlineArrowTopRightOnSquare size={15} />
-              </a>
-            </div>
+            <AddressBox address={address} />
           </div>
         )}
 
@@ -103,6 +85,8 @@ export default function WalletInfo(): JSX.Element | null {
             </div>
           </div>
         )}
+
+        {isEnterprise && <AddFunds />}
 
         {/* Testnet funding for enterprise only */}
         {isEnterprise && address && !IS_MAINNET && (

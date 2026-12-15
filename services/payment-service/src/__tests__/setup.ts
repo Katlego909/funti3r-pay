@@ -77,6 +77,7 @@ vi.mock('../lib/clearance.js', () => ({
 vi.mock('../lib/stellar.js', () => ({
   ensureAssetBalance: vi.fn(async () => ({ spentXlm: null })),
   spendableAsset: vi.fn(async () => 0n),
+  holdsAsset: vi.fn(async () => false),
   sendPayment: vi.fn(),
   findTransactionByMemoHash: vi.fn(),
   lookupTransaction: vi.fn(),

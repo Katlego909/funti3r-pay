@@ -176,6 +176,14 @@ export async function spendableAsset(publicKey: string, code: string, issuer: st
 }
 
 /**
+ * True when the account behind `secret` can already spend `amount` of an issued asset, so a payment in it can be sent
+ * as is instead of bought with XLM on the DEX. Read live, not cached: it gates a payment.
+ */
+export async function holdsAsset(secret: string, code: string, issuer: string, amount: string): Promise<boolean> {
+  return (await spendableAsset(Keypair.fromSecret(secret).publicKey(), code, issuer)) >= toStroops(amount);
+}
+
+/**
  * Makes sure the account can spend at least `amount` of an issued asset: opens the trustline if missing, then buys any
  * shortfall with the account's XLM through the DEX (a strict-receive path payment to itself, at most `slippage` above
  * the quoted price). Returns the XLM spent, or null when the balance already covered it. Read live, not cached: it
