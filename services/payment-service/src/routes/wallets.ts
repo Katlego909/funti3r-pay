@@ -3,8 +3,9 @@ import type { Horizon } from '@stellar/stellar-sdk';
 import type { Router as RouterType } from 'express';
 import * as stellar from '../lib/stellar.js';
 import { query } from '@funti3r/database';
-import { createLogger, NotFoundError } from '@funti3r/shared-utils';
+import { createLogger, decryptFromString, NotFoundError, stellarNetwork } from '@funti3r/shared-utils';
 import { closureBlockers } from '../lib/accountClosure.js';
+import { getCurrency } from '../lib/currencies.js';
 import { isCompanyWorker, resolveCompanyContext, resolveCompanyContextOrSelf } from '../lib/company.js';
 
 const logger = createLogger('PaymentService');
@@ -36,6 +37,45 @@ router.get('/company', async (req, res) => {
     logger.warn('Balance lookup failed; returning empty', { address, error: String(balErr) });
   }
   res.json({ address, balances });
+});
+
+/**
+ * GET /wallets/company/deposit — where and how the company adds money to its wallet. Companies fund in USDC (or XLM)
+ * by sending it to the wallet's own address, so no memo is needed. On mainnet nothing creates the account at sign-up,
+ * and an address with no account or USDC trustline cannot receive USDC, so this creates it first: sponsored, with the
+ * trustline, the platform paying the reserves (as for workers). Idempotent; an account that exists only gets any
+ * missing trustline.
+ */
+router.get('/company/deposit', async (req, res) => {
+  const requesterId = req.headers['x-user-id'] as string | undefined;
+  const requesterRole = req.headers['x-user-role'] as string | undefined;
+  if (requesterRole !== 'enterprise' || !requesterId) {
+    return res.status(403).json({ error: 'Enterprise role required' });
+  }
+  const ctx = await resolveCompanyContextOrSelf(requesterId, requesterRole);
+  if (!ctx) return res.status(403).json({ error: 'You do not belong to a company' });
+
+  const usdc = getCurrency('USDC');
+  if (!usdc?.issuer) return res.status(503).json({ error: 'USDC is not configured' });
+
+  const keys = await query('SELECT stellar_public_key, stellar_secret_key FROM users WHERE id = $1', [ctx.ownerUserId]);
+  const { stellar_public_key: address, stellar_secret_key: stored } = keys.rows[0] ?? {};
+  if (!address || !stored) return res.status(400).json({ error: 'The company wallet is not set up' });
+
+  await stellar.activateAccount(decryptFromString(stored), [{ code: usdc.code, issuer: usdc.issuer }]);
+
+  let balances: Horizon.HorizonApi.BalanceLine[] = [];
+  try {
+    balances = await stellar.getAccountBalance(address);
+  } catch (balErr) {
+    logger.warn('Balance lookup failed; returning empty', { address, error: String(balErr) });
+  }
+  res.json({
+    address,
+    network: stellarNetwork().isMainnet ? 'mainnet' : 'testnet',
+    assets: [{ code: usdc.code, issuer: usdc.issuer }, { code: 'XLM' }],
+    balances,
+  });
 });
 
 /** What still stops the caller closing their account (see lib/accountClosure.ts). Also asked by user-service. */

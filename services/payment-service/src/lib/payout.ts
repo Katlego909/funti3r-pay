@@ -252,14 +252,22 @@ async function executePayoutInner(opts: {
       if (workerSecret) await stellar.ensureTrustline(workerSecret, def.code, def.issuer!);
 
       try {
-        const result = await stellar.payExactWithXlm(
-          sourceSecret, destination, def.code, def.issuer!, formatAmount(amountNum), 0.05, memoHash, { onSigned: recordIntent },
-        );
-        txHash = result.hash;
-        // Despite the column name, payments.fee_paid_xlm holds the TOTAL XLM the
-        // enterprise spent to fund this payout (the discovery-time path quote),
-        // not the network fee.
-        feePaidXlm = result.sourceAmountXlm;
+        if (await stellar.holdsAsset(sourceSecret, def.code, def.issuer!, formatAmount(amountNum))) {
+          // The company already holds the asset (it deposited USDC): pay it as is, no DEX and no XLM price exposure.
+          // A company with no spare XLM has its fee paid by the sponsor (stellar.feeEnvelope).
+          txHash = await stellar.sendPayment(
+            sourceSecret, destination, formatAmount(amountNum), def.code, def.issuer, memoHash, recordIntent,
+          );
+        } else {
+          const result = await stellar.payExactWithXlm(
+            sourceSecret, destination, def.code, def.issuer!, formatAmount(amountNum), 0.05, memoHash, { onSigned: recordIntent },
+          );
+          txHash = result.hash;
+          // Despite the column name, payments.fee_paid_xlm holds the TOTAL XLM the
+          // enterprise spent to fund this payout (the discovery-time path quote),
+          // not the network fee.
+          feePaidXlm = result.sourceAmountXlm;
+        }
       } catch (pathErr) {
         // If the destination lacks a trustline (op_no_trust / op_no_destination),
         // fall back to a claimable XLM balance the worker can claim when ready.

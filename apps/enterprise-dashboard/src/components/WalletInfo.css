@@ -42,6 +42,45 @@
   color: var(--gray-700);
 }
 
+.address-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f7f8fa;
+  border: 1px solid #e8eaed;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.address-box .address {
+  flex: 1;
+}
+
+.address-box-link {
+  color: var(--gray-600);
+  display: flex;
+  flex-shrink: 0;
+  padding: 2px 4px;
+}
+
+/* Add funds: same text sizes as the rest of the wallet section. */
+.detail-item .add-funds-hint {
+  font-size: 0.82rem;
+  color: var(--gray-600);
+}
+
+.detail-item .add-funds-warning {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--gray-600);
+}
+
+.detail-item .add-funds-warning.error {
+  color: var(--danger);
+}
+
 .address {
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
   font-size: 0.76rem !important;

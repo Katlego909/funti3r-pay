@@ -32,6 +32,7 @@ beforeEach(() => {
   vi.mocked(stellar.sendPayment).mockReset();
   vi.mocked(stellar.ensureTrustline).mockReset();
   vi.mocked(stellar.payExactWithXlm).mockReset();
+  vi.mocked(stellar.holdsAsset).mockReset().mockResolvedValue(false);
   vi.mocked(stellar.createClaimableBalance).mockReset();
   // Defaults: USDC is 1:1 with USD, XLM trades at $0.25.
   vi.mocked(amountToUsd).mockReset().mockImplementation(async (code, amount) => (code === 'USDC' ? amount : 0));
@@ -93,6 +94,35 @@ describe('executePayout — legacy path (no idempotency key)', () => {
     expect(result.sourceAmountXlm).toBe('5.1234567');
     expect(stellar.ensureTrustline).toHaveBeenCalledTimes(1);
     expect(stellar.payExactWithXlm).toHaveBeenCalledTimes(1);
+  });
+
+  it('a company that already holds the USDC pays it directly: no DEX, no XLM spent', async () => {
+    vi.mocked(query).mockImplementation(createQueryMock([HANDLER_WORKER_FOUND, HANDLER_INSERT_PAYMENT]));
+    vi.mocked(stellar.holdsAsset).mockResolvedValue(true);
+    vi.mocked(stellar.sendPayment).mockResolvedValue('tx-hash-usdc-direct');
+
+    const result = await executePayout({ ...baseOpts, amountNum: 10, asset: 'USDC' });
+
+    expect(result.status).toBe('completed');
+    expect(result.stellarTxHash).toBe('tx-hash-usdc-direct');
+    expect(result.sourceAmountXlm ?? null).toBeNull();
+    expect(stellar.payExactWithXlm).not.toHaveBeenCalled();
+    expect(stellar.holdsAsset).toHaveBeenCalledWith(baseOpts.sourceSecret, 'USDC', expect.any(String), '10.0000000');
+    const [secret, , amount, code, issuer] = vi.mocked(stellar.sendPayment).mock.calls[0];
+    expect([secret, amount, code]).toEqual([baseOpts.sourceSecret, '10.0000000', 'USDC']);
+    expect(issuer).toEqual(expect.any(String));
+  });
+
+  it('a company short of the USDC buys it with XLM through the DEX instead', async () => {
+    vi.mocked(query).mockImplementation(createQueryMock([HANDLER_WORKER_FOUND, HANDLER_INSERT_PAYMENT]));
+    vi.mocked(stellar.holdsAsset).mockResolvedValue(false);
+    vi.mocked(stellar.payExactWithXlm).mockResolvedValue({ hash: 'tx-hash-usdc-path', sourceAmountXlm: '40.5' });
+
+    const result = await executePayout({ ...baseOpts, amountNum: 10, asset: 'USDC' });
+
+    expect(result.status).toBe('completed');
+    expect(result.sourceAmountXlm).toBe('40.5');
+    expect(stellar.sendPayment).not.toHaveBeenCalled();
   });
 
   it('op_no_trust falls back to a claimable balance (pending_claim)', async () => {
