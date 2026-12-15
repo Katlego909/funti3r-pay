@@ -8,7 +8,7 @@ import { CHALLENGE_TTL_SEC, LOGIN_SESSION_EXPIRED, RP_ID, RP_ORIGINS } from '../
 import { allowedOrigin } from '../lib/authPolicy.js';
 import { registerAuthRoute } from '../lib/authRoute.js';
 import { decoyCredentialId } from '../lib/loginDecoy.js';
-import { hashRefreshToken, issueSession, REFRESH_COOKIE_PATH } from '../lib/session.js';
+import { hashRefreshToken, issueSession, presentedRefreshToken, REFRESH_COOKIE_PATH } from '../lib/session.js';
 
 const logger = createLogger('UserService');
 const router: RouterType = Router();
@@ -134,7 +134,7 @@ const loginFinishHandler = async (req: express.Request, res: express.Response): 
 
   await deleteKey(`auth:${userId}`);
 
-  res.json(await issueSession(res, userId)); // refuses a suspended or closed account
+  res.json(await issueSession(req, res, userId)); // refuses a suspended or closed account
 };
 
 registerAuthRoute(router, 'login/finish', loginFinishHandler);
@@ -158,7 +158,7 @@ const devLoginHandler = async (req: express.Request, res: express.Response): Pro
     const result = await query('SELECT id FROM users WHERE email = $1', [email]);
     if (result.rows.length === 0) throw new NotFoundError('User');
 
-    const signedIn = await issueSession(res, result.rows[0].id);
+    const signedIn = await issueSession(req, res, result.rows[0].id);
     logger.info('dev-login: signed in without passkey', { userId: signedIn.userId, email, role: signedIn.role });
     res.json(signedIn);
   } catch (err) {
@@ -173,10 +173,10 @@ router.post('/api/auth/dev-login', devLoginHandler);
 
 /**
  * POST /auth/refresh
- * Uses the httpOnly refresh_token cookie to issue a new access token.
+ * Uses the httpOnly refresh_token cookie (a native app: refreshToken in the body) to issue a new access token.
  */
 const refreshHandler = async (req: express.Request, res: express.Response): Promise<void> => {
-  const token: string | undefined = req.cookies?.refresh_token;
+  const token = presentedRefreshToken(req);
   if (!token) throw new AuthenticationError('No refresh token');
 
   const session = await getJSON<{ userId: string }>(`refresh:${hashRefreshToken(token)}`);
@@ -187,7 +187,7 @@ const refreshHandler = async (req: express.Request, res: express.Response): Prom
   // access-token lifetime (15 minutes), on every device.
   await deleteKey(`refresh:${hashRefreshToken(token)}`);
   // Who the session belongs to, not just a token: the apps keep showing (and checking) the account the server has.
-  res.json(await issueSession(res, session.userId));
+  res.json(await issueSession(req, res, session.userId));
 };
 
 registerAuthRoute(router, 'refresh', refreshHandler);
@@ -197,7 +197,7 @@ registerAuthRoute(router, 'refresh', refreshHandler);
  * Clears the refresh token from Redis and the cookie.
  */
 const logoutHandler = async (req: express.Request, res: express.Response): Promise<void> => {
-  const token: string | undefined = req.cookies?.refresh_token;
+  const token = presentedRefreshToken(req);
   if (token) await deleteKey(`refresh:${hashRefreshToken(token)}`);
   res.clearCookie('refresh_token', { path: REFRESH_COOKIE_PATH });
   res.json({ message: 'Logged out' });

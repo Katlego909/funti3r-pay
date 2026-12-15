@@ -89,7 +89,7 @@ const recoveryVerifyHandler = async (req: express.Request, res: express.Response
   if (!recoveredAt) return res.status(410).json({ error: 'Link has expired or already been used' });
   const moneyHeldUntil = new Date(new Date(recoveredAt).getTime() + RECOVERY_HOLD_MS).toISOString();
 
-  const signedIn = await issueSession(res, session.userId); // refuses a suspended or closed account
+  const signedIn = await issueSession(req, res, session.userId); // refuses a suspended or closed account
   logger.info('recovery/verify: session issued', { userId: session.userId });
   return res.json({ ...signedIn, moneyHeldUntil });
 };

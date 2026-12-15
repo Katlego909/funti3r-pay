@@ -247,7 +247,7 @@ const registerFinishHandler = async (req: express.Request, res: express.Response
 
     // The session carries the account's role from the database: an existing user adding a passkey keeps theirs.
     res.status(201).json({
-      ...(await issueSession(res, userId)),
+      ...(await issueSession(req, res, userId)),
       ...(inviteLinked !== undefined ? { inviteLinked } : {}),
       ...(companyInviteLinked !== undefined ? { companyInviteLinked } : {}),
       ...(companyInviteError !== undefined ? { companyInviteError } : {}),
