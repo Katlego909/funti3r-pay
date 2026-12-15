@@ -27,9 +27,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Pinned, not "stable": a newer compiler turns the same source into different
+      # wasm bytes, so a floating toolchain made the published hash unreproducible.
+      # 1.100.0 is the compiler that built the deployed v3.0.0-escrow wasm.
       - name: Install Rust toolchain
         run: |
-          rustup toolchain install stable --profile minimal
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup default 1.100.0
           rustup target add wasm32v1-none
 
       - name: Cache cargo
