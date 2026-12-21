@@ -6,6 +6,7 @@ import { nextRunDate } from './lib/scheduling.js';
 import { reconcileEscrows } from './lib/escrowReconcile.js';
 import { settleEscrowCreations } from './lib/escrowCreation.js';
 import { verifyRecentPayments } from './lib/paymentReconcile.js';
+import { notifyScheduleRun, warnUnderfundedSchedules } from './lib/scheduleAlerts.js';
 import { syncPendingRamps } from './lib/rampsSync.js';
 import { findTransactionByMemoHash, payoutOutcome, sponsorPublicKey, spendableXlm } from './lib/stellar.js';
 import { recordAllMissingEscrowPayments } from './lib/escrowAccounting.js';
@@ -78,6 +79,7 @@ async function executeSchedule(
   if (itemRows.length === 0) {
     logger.warn('Schedule has no items — skipping', { scheduleId: id });
     await updateScheduleAfterRun(id, frequency, run_day, timezone, 'failed', { error: 'The schedule has nobody to pay' });
+    await notifyScheduleRun({ id, enterpriseId: enterprise_id, name }, 'failed', 'The schedule has nobody to pay');
     return;
   }
 
@@ -123,6 +125,7 @@ async function executeSchedule(
   }
 
   await updateScheduleAfterRun(id, frequency, run_day, timezone, runStatus, outcome);
+  await notifyScheduleRun({ id, enterpriseId: enterprise_id, name }, runStatus, outcome.error);
 }
 
 interface RunOutcome { error?: string; batchId?: string }
@@ -349,6 +352,9 @@ export function startScheduler(): void {
 
   // Check for due schedules every hour, on the hour.
   cron.schedule('0 * * * *', singleton('runDueSchedules', runDueSchedules));
+
+  // Warn employers whose wallet cannot cover the payroll due in the next day, well before the run.
+  cron.schedule('30 * * * *', singleton('warnUnderfundedSchedules', warnUnderfundedSchedules));
 
   // Sweep for stuck payments/batches every 2 minutes.
   cron.schedule('*/2 * * * *', singleton('reconcileStuckPayments', reconcileStuckPayments));
