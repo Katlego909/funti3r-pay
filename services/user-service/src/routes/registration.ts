@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import type { Router as RouterType } from 'express';
-import { deleteKey, getJSON, isUniqueViolation, query, setJSON, transaction } from '@funti3r/database';
+import { deleteKey, getJSON, isUniqueViolation, notify, query, setJSON } from '@funti3r/database';
 import { UserRole } from '@funti3r/shared-types';
 import { createLogger, encryptToString, stellarNetwork, ValidationError } from '@funti3r/shared-utils';
 import { generateRegistrationOptions, verifyRegistrationResponse } from '@simplewebauthn/server';
+import type { AuthenticatorTransport } from '@simplewebauthn/server';
 import { Keypair } from '@stellar/stellar-sdk';
 import { randomBytes, randomUUID } from 'crypto';
 import express from 'express';
@@ -12,6 +13,7 @@ import { allowedOrigin, selfRegisterRole } from '../lib/authPolicy.js';
 import { registerAuthRoute } from '../lib/authRoute.js';
 import { acceptCompanyInvite } from '../lib/companyInvites.js';
 import { acceptWorkerInvite, companyInviteDeps } from '../lib/membership.js';
+import { cleanLabel, toBase64Url } from '../lib/passkeys.js';
 import { issueSession } from '../lib/session.js';
 import { hasSessionFor } from '../lib/sessionAuth.js';
 
@@ -55,8 +57,19 @@ const registerStartHandler = async (req: express.Request, res: express.Response)
     return res.status(400).json({ error: 'Role must be enterprise or worker' });
   }
 
+  // Someone signed in as this account (a recovery link, or already in) is adding a passkey: leave out the ones the
+  // account already has, so a device is not enrolled twice. Not offered without that session, or this public route would
+  // list any email's passkeys.
+  const clientOrigin = allowedOrigin(req.body?.origin || req.headers.origin, RP_ORIGINS);
+  const existing = await query<{ id: string }>('SELECT id FROM users WHERE email = $1', [email]);
+  const own = existing.rows[0] && clientOrigin && hasSessionFor(req, existing.rows[0].id)
+    ? (await query<{ credential_id: string; transports: string[] | null }>(
+        'SELECT credential_id, transports FROM user_credentials WHERE user_id = $1 AND origin = $2', [existing.rows[0].id, clientOrigin])).rows
+    : [];
+
   const options = await generateRegistrationOptions({
     rpName: RP_NAME,
+    excludeCredentials: own.map((c) => ({ id: toBase64Url(c.credential_id), transports: (c.transports ?? undefined) as AuthenticatorTransport[] | undefined })),
     rpID: RP_ID,
     userName: email,
     // A fresh random WebAuthn user handle per registration attempt — deriving
@@ -96,10 +109,11 @@ registerAuthRoute(router, 'register/start', registerStartHandler);
  */
 const registerFinishHandler = async (req: express.Request, res: express.Response): Promise<express.Response | undefined> => {
   try {
-    const { email, credential, origin, inviteToken, companyInviteToken } = req.body as {
+    const { email, credential, origin, inviteToken, companyInviteToken, label } = req.body as {
       email: string;
       credential: Record<string, unknown>;
       origin?: string;
+      label?: string;
       inviteToken?: string;
       companyInviteToken?: string;
     };
@@ -148,21 +162,17 @@ const registerFinishHandler = async (req: express.Request, res: express.Response
     );
 
     let userId: string;
-    let replacesCredential = false;
+    let addsPasskey = false;
     if (existingUserRow.rows.length > 0) {
       userId = existingUserRow.rows[0].id;
-      // Adding or replacing a passkey on an existing account needs someone already signed in as that account (e.g. via
-      // a recovery link, on a new or reset device). This route is public, and registration accepts a passkey made by
-      // any client, so without that check anyone who knows an email could add their own passkey (on another of our
-      // origins, say) and sign in as that person.
+      // Adding a passkey to an existing account needs someone already signed in as that account (e.g. via a recovery
+      // link, on a new or reset device). This route is public, and registration accepts a passkey made by any client,
+      // so without that check anyone who knows an email could add their own passkey (on another of our origins, say)
+      // and sign in as that person.
       if (!hasSessionFor(req, userId)) {
         return res.status(409).json({ error: 'This email already has an account. Sign in, or recover access by email.' });
       }
-      const existingCredentialRow = await query(
-        `SELECT id FROM user_credentials WHERE user_id = $1 AND origin = $2`,
-        [userId, clientOrigin],
-      );
-      replacesCredential = existingCredentialRow.rows.length > 0;
+      addsPasskey = true;
     } else {
       // Checked again here, not only at register/start: the role must never be anything anyone may not choose.
       if (!selfRegisterRole(session.role)) return res.status(400).json({ error: 'Role must be enterprise or worker' });
@@ -182,27 +192,30 @@ const registerFinishHandler = async (req: express.Request, res: express.Response
       if (session.role === 'enterprise') await fundTestnetEmployer(stellarKeypair.publicKey());
     }
 
-    // Create credential
-    // Replacing and inserting happen together, so a failure can never leave the user with no passkey at all.
-    await transaction(async (client) => {
-      if (replacesCredential) {
-        await client.query(`DELETE FROM user_credentials WHERE user_id = $1 AND origin = $2`, [userId, clientOrigin]);
-      }
-      await client.query(
-        `INSERT INTO user_credentials
-           (user_id, credential_id, public_key, counter, transports, aaguid, origin)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [
-          userId,
-          Buffer.from(registered.id, 'base64url').toString('base64'),
-          Buffer.from(registered.publicKey).toString('base64'),
-          registered.counter,
-          transports,
-          aaguid,
-          clientOrigin,
-        ],
-      );
-    });
+    // Create credential. An existing account keeps the passkeys it has: removing a lost device's is the user's call
+    // (DELETE /users/me/passkeys/:id), never a side effect of adding one.
+    await query(
+      `INSERT INTO user_credentials
+         (user_id, credential_id, public_key, counter, transports, aaguid, origin, label)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        userId,
+        Buffer.from(registered.id, 'base64url').toString('base64'),
+        Buffer.from(registered.publicKey).toString('base64'),
+        registered.counter,
+        transports,
+        aaguid,
+        clientOrigin,
+        cleanLabel(label),
+      ],
+    );
+    // A passkey is a way into the account, so the account's owner is told when one is added.
+    if (addsPasskey) {
+      await notify({
+        userId, type: 'passkey_added', title: 'New passkey added',
+        body: `A passkey${cleanLabel(label) ? ` named "${cleanLabel(label)}"` : ''} was added to your account. If this wasn't you, remove it in your profile and contact support.`,
+      });
+    }
 
     // Note: workers use their classic Stellar account (created above) for payments.
     // No Soroban SmartWallet deployment — that path was removed.

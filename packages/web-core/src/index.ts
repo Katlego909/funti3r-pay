@@ -7,11 +7,15 @@ export { apiErrorKind, apiErrorMessage, apiErrorStatus, type ApiErrorKind } from
 export { useLoad, type Loaded } from './useLoad.js';
 export { useAuthStore, userFromToken } from './authStore.js';
 export {
+  addPasskey,
   devLogin,
+  listPasskeys,
   loginPasskey,
   logout,
   registerPasskey,
+  removePasskey,
   requestRecoveryLink,
   verifyRecoveryToken,
+  type PasskeyInfo,
   type SignedIn,
 } from './auth.js';
