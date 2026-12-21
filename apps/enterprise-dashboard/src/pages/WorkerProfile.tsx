@@ -2,6 +2,7 @@ import { useAuthStore, logout } from '@funti3r/web-core';
 import { useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { HiOutlineArrowRightOnRectangle, HiOutlineCheckCircle } from 'react-icons/hi2';
+import PasskeysSection from '../components/PasskeysSection.js';
 import WalletInfo from '../components/WalletInfo.js';
 
 export default function WorkerProfile(): JSX.Element {
@@ -190,6 +191,9 @@ export default function WorkerProfile(): JSX.Element {
               Your account is secured with WebAuthn
             </p>
           </div>
+        </div>
+        <div style={{ marginTop: 16 }}>
+          <PasskeysSection email={user.email} />
         </div>
       </div>
 

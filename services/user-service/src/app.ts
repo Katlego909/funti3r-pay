@@ -8,6 +8,7 @@ import adminRouter from './routes/admin.js';
 import authenticationRouter from './routes/authentication.js';
 import companyInvitesRouter from './routes/companyInvites.js';
 import notificationsRouter from './routes/notifications.js';
+import passkeysRouter from './routes/passkeys.js';
 import recoveryRouter from './routes/recovery.js';
 import registrationRouter from './routes/registration.js';
 import usersRouter from './routes/users.js';
@@ -33,6 +34,7 @@ registerHealth(app, 'user-service', {
 
 app.use(registrationRouter);
 app.use(authenticationRouter);
+app.use(passkeysRouter);
 app.use(usersRouter);
 app.use(workerInvitesRouter);
 app.use(companyInvitesRouter);

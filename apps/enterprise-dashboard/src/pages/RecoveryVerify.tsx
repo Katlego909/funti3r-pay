@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { HiOutlineCheckCircle, HiOutlineExclamationCircle } from 'react-icons/hi2';
 import { toast } from 'sonner';
-import { verifyRecoveryToken, registerPasskey, useAuthStore, apiErrorMessage } from '@funti3r/web-core';
+import { verifyRecoveryToken, addPasskey, useAuthStore, apiErrorMessage } from '@funti3r/web-core';
 
 type Stage = 'verifying' | 'enroll' | 'done' | 'error';
 
@@ -41,8 +41,8 @@ export default function RecoveryVerify(): JSX.Element {
     if (!user?.email) return;
     setEnrolling(true);
     try {
-      await registerPasskey(user.email, user.role);
-      toast.success('Passkey registered — you\'re all set on this device.');
+      await addPasskey(user.email, 'New device');
+      toast.success('Passkey added — you\'re all set on this device. Remove any lost device\'s passkey in your profile.');
       setStage('done');
       setTimeout(() => navigate('/'), 1500);
     } catch (err) {

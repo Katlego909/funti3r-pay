@@ -5,6 +5,7 @@ import {
   HiOutlineArrowRightOnRectangle,
   HiOutlineShieldCheck,
 } from 'react-icons/hi2';
+import PasskeysSection from '../components/PasskeysSection.js';
 import WalletInfo from '../components/WalletInfo.js';
 import { StatusBadge } from '@funti3r/ui';
 
@@ -95,6 +96,7 @@ export default function Profile(): JSX.Element | null {
           </div>
           <HiOutlineShieldCheck size={18} style={{ color: 'var(--success)', marginLeft: 'auto' }} />
         </div>
+        <PasskeysSection email={user.email} />
       </section>
 
       {/* Sign out */}

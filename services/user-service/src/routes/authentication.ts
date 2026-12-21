@@ -8,6 +8,7 @@ import { CHALLENGE_TTL_SEC, LOGIN_SESSION_EXPIRED, RP_ID, RP_ORIGINS } from '../
 import { allowedOrigin } from '../lib/authPolicy.js';
 import { registerAuthRoute } from '../lib/authRoute.js';
 import { decoyCredentialId } from '../lib/loginDecoy.js';
+import { findCredential, toBase64Url } from '../lib/passkeys.js';
 import { hashRefreshToken, issueSession, presentedRefreshToken, REFRESH_COOKIE_PATH } from '../lib/session.js';
 
 const logger = createLogger('UserService');
@@ -29,7 +30,8 @@ const loginStartHandler = async (req: express.Request, res: express.Response): P
     `SELECT u.id, uc.credential_id, uc.transports
          FROM users u
          JOIN user_credentials uc ON uc.user_id = u.id
-        WHERE u.email = $1 AND uc.origin = $2`,
+        WHERE u.email = $1 AND uc.origin = $2
+        ORDER BY uc.created_at`,
     [email, clientOrigin],
   );
   if (userRow.rows.length === 0) {
@@ -45,17 +47,16 @@ const loginStartHandler = async (req: express.Request, res: express.Response): P
     return res.json(options);
   }
 
-  const { id: userId, credential_id, transports } = userRow.rows[0];
+  const userId = userRow.rows[0].id;
 
+  // Every passkey the account holds on this site: the browser offers whichever one this device has.
   const options = await generateAuthenticationOptions({
     rpID: RP_ID,
     userVerification: 'required',
-    allowCredentials: [
-      {
-        id: Buffer.from(credential_id, 'base64').toString('base64url'),
-        transports: transports ?? ['internal'],
-      },
-    ],
+    allowCredentials: userRow.rows.map((r) => ({
+      id: toBase64Url(r.credential_id),
+      transports: r.transports ?? ['internal'],
+    })),
   });
 
   await setJSON(`auth:${userId}`, { challenge: options.challenge }, CHALLENGE_TTL_SEC);
@@ -81,7 +82,7 @@ const loginFinishHandler = async (req: express.Request, res: express.Response): 
   const clientOrigin = allowedOrigin(origin || req.headers.origin, RP_ORIGINS);
   if (!clientOrigin) return res.status(400).json({ error: 'Passkeys cannot be used from this site' });
 
-  const userRow = await query(
+  const userRow = await query<{ id: string; credential_id: string; public_key: string; counter: number; transports: string[] | null }>(
     `SELECT u.id, uc.credential_id, uc.public_key, uc.counter, uc.transports
          FROM users u
          JOIN user_credentials uc ON uc.user_id = u.id
@@ -95,8 +96,11 @@ const loginFinishHandler = async (req: express.Request, res: express.Response): 
     throw new AuthenticationError('Passkey verification failed');
   }
 
-  const { id: userId, credential_id, public_key, counter } =
-    userRow.rows[0];
+  const userId = userRow.rows[0].id;
+  // The passkey the browser answered with. One that is none of the account's fails like a wrong passkey.
+  const stored = findCredential(userRow.rows, (credential as { id?: unknown }).id);
+  if (!stored) throw new AuthenticationError('Passkey verification failed');
+  const { credential_id, public_key, counter } = stored;
 
   const session = await getJSON<{ challenge: string }>(`auth:${userId}`);
   if (!session) {
@@ -125,11 +129,11 @@ const loginFinishHandler = async (req: express.Request, res: express.Response): 
 
   if (!verification.verified) throw new AuthenticationError('Passkey verification failed');
 
-  // Update this passkey's signature counter (replay-attack prevention) — only this origin's: the user's passkeys on
-  // other origins keep their own counters.
+  // Update this passkey's signature counter (replay-attack prevention) and when it was last used: only this passkey's,
+  // the account's others keep their own.
   await query(
-    'UPDATE user_credentials SET counter = $1 WHERE user_id = $2 AND origin = $3',
-    [verification.authenticationInfo.newCounter, userId, clientOrigin],
+    'UPDATE user_credentials SET counter = $1, last_used_at = NOW() WHERE credential_id = $2',
+    [verification.authenticationInfo.newCounter, credential_id],
   );
 
   await deleteKey(`auth:${userId}`);

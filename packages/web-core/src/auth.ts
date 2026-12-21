@@ -39,6 +39,32 @@ export async function registerPasskey(email: string, role = 'enterprise', invite
   return keep(data);
 }
 
+/** One of the account's passkeys, as the profile lists them. */
+export interface PasskeyInfo {
+  id: string;
+  label: string | null;
+  origin: string | null;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+export async function listPasskeys(): Promise<PasskeyInfo[]> {
+  const { data } = await api.get<{ passkeys: PasskeyInfo[] }>('/users/me/passkeys');
+  return data.passkeys;
+}
+
+/** Adds a passkey for this device to the signed-in account; the account's other passkeys stay. */
+export async function addPasskey(email: string, label?: string): Promise<void> {
+  const { data: options } = await api.post(`${base}/register/start`, { email, origin: window.location.origin });
+  const credential = await startRegistration({ optionsJSON: options });
+  await api.post(`${base}/register/finish`, { email, credential, origin: window.location.origin, label });
+}
+
+/** Removes one of the account's passkeys; the server refuses the last one (409). */
+export async function removePasskey(id: string): Promise<void> {
+  await api.delete(`/users/me/passkeys/${id}`);
+}
+
 /** Signs in with the passkey this browser holds for this site. */
 export async function loginPasskey(email: string): Promise<SignedIn> {
   const { data: options } = await api.post(`${base}/login/start`, { email, origin: window.location.origin });
