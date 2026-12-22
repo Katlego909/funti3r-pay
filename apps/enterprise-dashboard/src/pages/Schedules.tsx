@@ -9,6 +9,7 @@ import {
 } from '../api/schedules.js';
 import ScheduleDetailModal from '../components/ScheduleDetailModal.js';
 import { ConfirmDialog, EmptyState, ErrorState, Modal, PageHeader, SkeletonTable, StatusBadge } from '@funti3r/ui';
+import { useOpenParam } from '../hooks/useOpenParam.js';
 
 interface WorkerOption { id: string; email: string; preferred_currency?: string }
 interface ScheduleRow { workerId: string; amountUsd: string }
@@ -45,7 +46,8 @@ export default function Schedules(): JSX.Element {
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [selectedSchedule, setSelectedSchedule] = useState<Schedule | null>(null);
+  const [openId, setOpenId] = useOpenParam();
+  const selectedSchedule = schedules.find((s) => s.id === openId) ?? null;
   const [pendingDelete, setPendingDelete] = useState<Schedule | null>(null);
 
   // Form state
@@ -277,7 +279,7 @@ export default function Schedules(): JSX.Element {
               </thead>
               <tbody>
                 {schedules.map((s) => (
-                  <tr key={s.id} onClick={() => setSelectedSchedule(s)} style={{ cursor: 'pointer' }}>
+                  <tr key={s.id} onClick={() => setOpenId(s.id)} style={{ cursor: 'pointer' }}>
                     <td data-label="Name" style={{ fontWeight: 600 }}>{s.name}</td>
                     <td data-label="Frequency">{FREQUENCY_LABELS[s.frequency]}</td>
                     <td data-label="Workers">{s.items.length} worker{s.items.length !== 1 ? 's' : ''}</td>
@@ -315,7 +317,7 @@ export default function Schedules(): JSX.Element {
       <ScheduleDetailModal
         schedule={selectedSchedule}
         workers={workers}
-        onClose={() => setSelectedSchedule(null)}
+        onClose={() => setOpenId(null)}
       />
 
       <ConfirmDialog

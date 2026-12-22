@@ -26,6 +26,7 @@ import { useDisplayCurrency } from '../hooks/useDisplayCurrency.js';
 import { EXPLORER } from '@funti3r/ui';
 
 import { balanceUnknown, type WalletBalance, type WalletResponse } from '../api/wallets.js';
+import { useOpenParam } from '../hooks/useOpenParam.js';
 
 export default function Wallet(): JSX.Element {
   const { user } = useAuthStore();
@@ -46,7 +47,8 @@ export default function Wallet(): JSX.Element {
   // Milestone escrows (worker side)
   const [escrows, setEscrows] = useState<Escrow[]>([]);
   const [claiming, setClaiming] = useState<string | null>(null);
-  const [txEscrow, setTxEscrow] = useState<Escrow | null>(null);
+  const [openId, setOpenId] = useOpenParam();
+  const txEscrow = escrows.find((e) => e.id === openId) ?? null;
   const [moneygramOn, setMoneygramOn] = useState(false);
   const [mgOpen, setMgOpen] = useState(false);
   const [cashouts, setCashouts] = useState<WalletCashout[]>([]);
@@ -189,7 +191,7 @@ export default function Wallet(): JSX.Element {
             busyKey={claiming}
             onClaim={handleClaim}
             onSubmitWork={setSubmitFor}
-            onOpen={setTxEscrow}
+            onOpen={(escrow) => setOpenId(escrow.id)}
           />
         )}
 
@@ -248,7 +250,7 @@ export default function Wallet(): JSX.Element {
           )}
         </section>
 
-        <EscrowTransactionsDrawer escrow={txEscrow} onClose={() => setTxEscrow(null)} />
+        <EscrowTransactionsDrawer escrow={txEscrow} onClose={() => setOpenId(null)} />
         <SubmitWorkModal target={submitFor} onClose={() => setSubmitFor(null)} onDone={loadEscrows} />
         <MoneyGramCashoutModal open={mgOpen} onClose={() => setMgOpen(false)} onChanged={() => { loadCashouts(); fetchWallet(); }} />
       </div>
