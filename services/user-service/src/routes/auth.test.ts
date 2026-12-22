@@ -308,6 +308,27 @@ describe('sign-in routes', { skip }, () => {
     assert.equal((await login(account.email, replacement)).status, 200);
   });
 
+  test('only the worker an invite was sent to can accept it, by signing up or signed in', async () => {
+    const employer = await register();
+    await db.query("UPDATE users SET role = 'enterprise' WHERE id = $1", [employer.userId]);
+    const company = await db.query("INSERT INTO enterprises (user_id, company_name) VALUES ($1, 'Invite Test Co') RETURNING id", [employer.userId]);
+    await db.query("INSERT INTO enterprise_members (enterprise_id, user_id, company_role) VALUES ($1, $2, 'owner')", [company.rows[0].id, employer.userId]);
+    const invitee = await register();
+    const someoneElse = await register();
+    const invite = await call('POST', '/invites', { email: invitee.email.toUpperCase() }, asUser(employer.userId, 'enterprise'));
+    const token: string = invite.body.token;
+    assert.equal(invite.status, 201, JSON.stringify(invite.body));
+    const accept = (userId: string) => call('POST', `/invites/${token}/accept`, {}, asUser(userId));
+
+    assert.equal((await accept(someoneElse.userId)).status, 410, 'another worker');
+    assert.equal((await accept(employer.userId)).status, 410, 'the employer');
+    assert.equal((await call('GET', `/invites/${token}`)).status, 200, 'still open for its owner');
+    assert.equal((await accept(invitee.userId)).status, 200);
+    assert.equal((await accept(invitee.userId)).status, 410, 'used once');
+    const team = await db.query<{ worker_id: string }>('SELECT worker_id FROM enterprise_workers ew JOIN enterprises e ON e.id = ew.enterprise_id WHERE e.user_id = $1', [employer.userId]);
+    assert.deepEqual(team.rows.map((r) => r.worker_id), [invitee.userId]);
+  });
+
   test('dev sign-in does not exist in production', async () => {
     const account = await register();
     assert.equal((await call('POST', '/auth/dev-login', { email: account.email })).status, 200);

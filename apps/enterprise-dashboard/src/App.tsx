@@ -44,6 +44,7 @@ const KYC = lazy(() => import('./pages/KYC.js'));
 const PaymentHistory = lazy(() => import('./pages/PaymentHistory.js'));
 const Login = lazy(() => import('./pages/Login.js'));
 const Register = lazy(() => import('./pages/Register.js'));
+const AcceptInvite = lazy(() => import('./pages/AcceptInvite.js'));
 const Landing = lazy(() => import('./pages/Landing.js'));
 const Terms = lazy(() => import('./pages/Terms.js'));
 const Privacy = lazy(() => import('./pages/Privacy.js'));
@@ -335,7 +336,6 @@ function AuthedApp({ role }: { role: string }): JSX.Element {
               <Route key={p} path={p} element={<Navigate to="/" replace />} />
             ))}
             <Route path="/login" element={<Navigate to="/" replace />} />
-            <Route path="/register" element={<Navigate to="/" replace />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           </Suspense>
@@ -406,7 +406,11 @@ export default function App(): JSX.Element {
             <Route path="*" element={<NotFound publicNav />} />
           </>
         ) : (
-          <Route path="/*" element={<AuthedApp role={role} />} />
+          <>
+            {/* An invite link opened while signed in; without one this is just the dashboard. */}
+            <Route path="/register" element={<AcceptInvite />} />
+            <Route path="/*" element={<AuthedApp role={role} />} />
+          </>
         )}
       </Routes>
       </Suspense>

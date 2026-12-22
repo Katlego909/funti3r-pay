@@ -15,7 +15,8 @@ function loginErrorMessage(err: unknown): string {
 export default function Login(): JSX.Element {
   const navigate = useNavigate();
   // Set by RedirectToLogin when a signed-out visitor opened an app page; send them back there after sign-in.
-  const returnTo = (useLocation().state as { from?: { pathname?: string } } | null)?.from?.pathname ?? '/';
+  const from = (useLocation().state as { from?: { pathname?: string; search?: string } } | null)?.from;
+  const returnTo = from?.pathname ? `${from.pathname}${from.search ?? ''}` : '/';
   const setSession = useAuthStore((s) => s.setSession);
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);

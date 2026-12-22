@@ -143,7 +143,7 @@ router.post('/invites/:token/accept', async (req, res) => {
   if (!workerId) return res.status(401).json({ error: 'Not authenticated' });
 
   const accepted = await acceptWorkerInvite(req.params.token, workerId);
-  if (!accepted) return res.status(410).json({ error: 'Invite expired or already used' });
+  if (!accepted) return res.status(410).json({ error: 'This invite has expired, was already used, or is for another account' });
   return res.json({ ok: true });
 });
 
