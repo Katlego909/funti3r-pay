@@ -1,5 +1,5 @@
 import { useState, FormEvent, useEffect } from 'react';
-import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { useNavigate, useLocation, Link, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 import { registerPasskey, api, useAuthStore } from '@funti3r/web-core';
@@ -7,6 +7,7 @@ import type { UserType as Role } from '../types.js';
 
 export default function Register(): JSX.Element {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const setSession = useAuthStore((s) => s.setSession);
   const inviteToken = searchParams.get('invite') ?? '';
@@ -157,7 +158,11 @@ export default function Register(): JSX.Element {
         </form>
 
         <p className="auth-link">
-          Already have an account? <Link to="/login">Sign in</Link>
+          Already have an account?{' '}
+          {/* With a worker invite, signing in comes back here to accept it. */}
+          <Link to="/login" state={inviteToken ? { from: location } : undefined}>
+            {inviteToken && inviteValid ? 'Sign in to accept the invite' : 'Sign in'}
+          </Link>
         </p>
       </div>
     </div>

@@ -63,16 +63,19 @@ async function linkWorkerToInviter(enterpriseUserId: string, workerId: string): 
 }
 
 /**
- * Marks a pending, unexpired invite token as accepted and links the worker.
- * Returns false (no exception) if the token is invalid/expired/already used —
+ * Marks a pending, unexpired invite token as accepted and links the worker. Only the worker the invite was sent to
+ * may accept it: a link that is forwarded or leaked joins nobody else to the company.
+ * Returns false (no exception) if the token is invalid/expired/already used, or meant for another account —
  * callers decide whether that should block the caller's own request or not.
  */
 export async function acceptWorkerInvite(token: string, workerId: string): Promise<boolean> {
   const inv = await query(
-    `UPDATE worker_invites SET status = 'accepted'
-     WHERE token = $1 AND status = 'pending' AND expires_at > NOW()
-     RETURNING enterprise_id`,
-    [token],
+    `UPDATE worker_invites wi SET status = 'accepted'
+       FROM users u
+      WHERE wi.token = $1 AND wi.status = 'pending' AND wi.expires_at > NOW()
+        AND u.id = $2 AND u.role = 'worker' AND lower(u.email) = lower(wi.email)
+     RETURNING wi.enterprise_id`,
+    [token, workerId],
   );
   if (!inv.rows.length) return false;
 
