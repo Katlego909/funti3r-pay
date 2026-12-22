@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useAuthStore, api, apiErrorMessage, apiErrorStatus } from '@funti3r/web-core';
+import { useAuthStore, api, apiErrorMessage, apiErrorStatus, shownKyc } from '@funti3r/web-core';
 import { StatusBadge } from '@funti3r/ui';
 
 interface KYCStatusData {
@@ -9,6 +9,7 @@ interface KYCStatusData {
   rejection_reason?: string;
   submitted_at?: string | null;
   updated_at?: string;
+  basis?: string;
 }
 
 const BADGES: Record<string, ['completed' | 'failed' | 'pending', string]> = {
@@ -45,8 +46,10 @@ export function KYCStatus({ onStatusChange }: { onStatusChange?: (status: KYCSta
       if (!user?.userId) return;
 
       const { data } = await api.get<KYCStatusData>(`/compliance/${user.userId}/status`);
-      setStatus(data);
-      onStatusChange?.(data.status);
+      // An account that never submitted reads as no submission, whatever testnet auto-approve answers.
+      const submitted = shownKyc<{ status: string; basis?: string }>(data).status === 'none' ? null : data;
+      setStatus(submitted);
+      onStatusChange?.(submitted?.status ?? null);
       setError('');
     } catch (err) {
       // 404 simply means no submission yet (when auto-approve is off).

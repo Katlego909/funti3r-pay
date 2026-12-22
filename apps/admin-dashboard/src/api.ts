@@ -2,7 +2,7 @@
  * Every call the admin console makes. All of it goes through the gateway's /admin namespace (admin-only there and
  * again in each service), except the two escrow actions, which live on the escrow routes and are admin-only too.
  */
-import { api } from '@funti3r/web-core';
+import { api, shownKycAll } from '@funti3r/web-core';
 
 export type Row = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- rows straight from the API
 export interface Page { limit: number; offset: number }
@@ -73,7 +73,10 @@ export const admin = {
   kycQueue: (p: ListParams) => get<Page & Counted & { queue: Row[]; status: string }>('/admin/compliance/queue', p),
   kyc: (userId: string) => get<Row>(`/admin/compliance/${userId}`),
   /** KYC status for many people at once, from compliance (the only place it is kept). */
-  kycStatuses: (userIds: string[]) => post<{ statuses: Record<string, { status: string }> }>('/admin/compliance/status/bulk', { userIds }),
+  kycStatuses: async (userIds: string[]) => {
+    const { statuses } = await post<{ statuses: Record<string, { status: string; basis?: string }> }>('/admin/compliance/status/bulk', { userIds });
+    return { statuses: shownKycAll(statuses) };
+  },
   kycEvents: (userId: string) => get<{ events: Row[] }>(`/admin/compliance/${userId}/events`),
   revealKyc: (userId: string, reason: string) => post<Row>(`/admin/compliance/${userId}/reveal`, { reason }),
   approveKyc: (userId: string, reason: string) => post<{ status: string }>(`/admin/compliance/${userId}/approve`, { reason }),

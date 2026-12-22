@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { HiOutlineArrowTopRightOnSquare } from 'react-icons/hi2';
-import { api } from '@funti3r/web-core';
-import type { WalletResponse } from '../api/wallets.js';
+import { api, shownKyc } from '@funti3r/web-core';
+import { balanceUnknown, type WalletResponse } from '../api/wallets.js';
 import { useDisplayCurrency } from '../hooks/useDisplayCurrency.js';
 import { ErrorState, SlideOver, Row, SectionTitle, CopyButton, StatusBadge } from '@funti3r/ui';
 import { CURRENCY_META } from '../lib/currencyMeta.js';
@@ -41,12 +41,12 @@ export default function WorkerDetailDrawer({ workerId, onClose }: { workerId: st
     Promise.allSettled([
       api.get<Profile>(`/users/${workerId}`),
       api.get<WalletResponse>(`/wallets/${workerId}`),
-      api.get<{ status?: string }>(`/compliance/${workerId}/status`),
+      api.get<{ status: string; basis?: string }>(`/compliance/${workerId}/status`),
       api.get<{ payments: PaymentRow[] }>(`/payouts?workerId=${workerId}&limit=50`),
     ]).then(([pr, wl, kc, pay]) => {
       if (pr.status === 'fulfilled') setProfile(pr.value.data); else setError('Failed to load worker');
       if (wl.status === 'fulfilled') setWallet(wl.value.data);
-      if (kc.status === 'fulfilled') setKyc(kycLabel(kc.value.data.status));
+      if (kc.status === 'fulfilled') setKyc(kycLabel(shownKyc(kc.value.data).status));
       if (pay.status === 'fulfilled') setPayments(pay.value.data.payments ?? []);
     }).finally(() => setLoading(false));
   }, [workerId]);
@@ -96,7 +96,12 @@ export default function WorkerDetailDrawer({ workerId, onClose }: { workerId: st
             </Row>
 
             <SectionTitle>Stellar account</SectionTitle>
-            {wallet?.address ? (
+            {wallet?.address && wallet.activated === false ? (
+              <Row label="Address">
+                <span style={{ fontFamily: 'monospace', fontSize: '0.78rem' }}>{wallet.address.slice(0, 6)}…{wallet.address.slice(-6)}</span>
+                <span style={{ marginLeft: 8, fontSize: '0.76rem', color: '#6b7280' }}>activates on first payment</span>
+              </Row>
+            ) : wallet?.address ? (
               <Row label="Address">
                 <a href={`${EXPLORER}/account/${wallet.address}`} target="_blank" rel="noopener noreferrer" style={{ fontFamily: 'monospace', fontSize: '0.78rem' }}>
                   {wallet.address.slice(0, 6)}…{wallet.address.slice(-6)}
@@ -104,6 +109,7 @@ export default function WorkerDetailDrawer({ workerId, onClose }: { workerId: st
               </Row>
             ) : <Row label="Address">—</Row>}
             {(() => {
+              if (wallet && balanceUnknown(wallet)) return <Row label="Balance">Could not read it just now</Row>;
               if (balances.length === 0) return <Row label="Balance">No funds yet</Row>;
               const parts = balances.map((b) => dc.convert(Number(b.balance), b.asset_type === 'native' ? 'XLM' : (b.asset_code ?? '')));
               const total = parts.every((v) => v !== null) ? (parts as number[]).reduce((sum, v) => sum + v, 0) : null;

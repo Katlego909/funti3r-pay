@@ -3,19 +3,15 @@ import { HiOutlineArrowTopRightOnSquare } from 'react-icons/hi2';
 import { useAuthStore, api } from '@funti3r/web-core';
 import { IS_MAINNET, StatusBadge } from '@funti3r/ui';
 import { useDisplayCurrency } from '../hooks/useDisplayCurrency.js';
-import type { WalletResponse } from '../api/wallets.js';
+import { balanceUnknown, type WalletResponse } from '../api/wallets.js';
 import AddFunds from './AddFunds.js';
 import AddressBox from './AddressBox.js';
 import './WalletInfo.css';
 
-interface WalletData extends WalletResponse {
-  status?: string;
-}
-
 export default function WalletInfo(): JSX.Element | null {
   const user = useAuthStore((s) => s.user);
   const dc = useDisplayCurrency();
-  const [wallet, setWallet] = useState<WalletData | null>(null);
+  const [wallet, setWallet] = useState<WalletResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -24,7 +20,7 @@ export default function WalletInfo(): JSX.Element | null {
 
     async function fetchWallet(): Promise<void> {
       try {
-        const { data } = await api.get<WalletData>(`/wallets/${user!.userId}`);
+        const { data } = await api.get<WalletResponse>(`/wallets/${user!.userId}`);
         setWallet(data);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load wallet');
@@ -55,20 +51,28 @@ export default function WalletInfo(): JSX.Element | null {
             <label>Type</label>
             <span style={{ display: 'block', marginTop: 4 }}>Platform (Custodial)</span>
           </div>
-          <StatusBadge variant={!wallet.status || wallet.status.toLowerCase() === 'active' ? 'completed' : 'pending'}>
-            {wallet.status || 'Active'}
-          </StatusBadge>
+          {wallet.activated !== undefined && (
+            <StatusBadge variant={wallet.activated ? 'completed' : 'pending'}>
+              {wallet.activated ? 'Active' : 'Not activated'}
+            </StatusBadge>
+          )}
         </div>
 
         <div className="detail-item">
           <label>Balance</label>
-          <span className="xlm-amount">{balanceTotal !== null ? dc.formatValue(balanceTotal) : '—'}</span>
+          <span className="xlm-amount">{!balanceUnknown(wallet) && balanceTotal !== null ? dc.formatValue(balanceTotal) : '—'}</span>
+          {balanceUnknown(wallet) && <span style={{ fontSize: '0.8rem', color: 'var(--gray-600)' }}>Could not read your balance just now. Try again shortly.</span>}
         </div>
 
         {address && (
           <div className="detail-item">
             <label>Stellar Account</label>
-            <AddressBox address={address} />
+            <AddressBox address={address} onExplorer={wallet.activated !== false} />
+            {wallet.activated === false && (
+              <p style={{ margin: '6px 0 0', fontSize: '0.8rem', color: 'var(--gray-600)' }}>
+                {isEnterprise ? 'Activates when you first add funds.' : 'Activates with your first payment. Nothing for you to do.'}
+              </p>
+            )}
           </div>
         )}
 

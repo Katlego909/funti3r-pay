@@ -18,13 +18,17 @@ export function TeamSection(): JSX.Element {
   const [teamInviteRole, setTeamInviteRole] = useState<'member' | 'admin'>('member');
   const [pendingRemove, setPendingRemove] = useState<CompanyMember | null>(null);
 
+  const [loadFailed, setLoadFailed] = useState(false);
+
   async function loadTeam(): Promise<void> {
     try {
+      setLoadFailed(false);
       const { members: m, myRole } = await getCompanyMembers();
       setMembers(m);
       setMyCompanyRole(myRole);
     } catch {
-      // no active company yet, or request failed — Team card shows the fallback prompt
+      // No company yet is a normal answer (an empty list), so reaching here means the request failed.
+      setLoadFailed(true);
     }
   }
 
@@ -90,7 +94,11 @@ export function TeamSection(): JSX.Element {
         </div>
         <p style={sectionDesc}>People with access to this company's dashboard</p>
 
-        {myCompanyRole === null && members.length === 0 ? (
+        {loadFailed ? (
+          <p style={{ fontSize: '14px', color: 'var(--danger)' }}>
+            Could not load your team. <button type="button" className="btn-secondary" onClick={() => void loadTeam()}>Try again</button>
+          </p>
+        ) : myCompanyRole === null && members.length === 0 ? (
           <p style={{ fontSize: '14px', color: 'var(--gray-600)' }}>
             Save your company details above first — you'll be able to invite teammates once your company profile is set up.
           </p>

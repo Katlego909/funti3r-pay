@@ -227,7 +227,7 @@ export function createApp({ query, autoApprove, sanctions, validityDays = DEFAUL
     for (const userId of userIds) {
       if (statuses[userId]) continue;
       statuses[userId] = autoApprove
-        ? { status: 'verified', verified_at: new Date().toISOString(), submitted_at: null }
+        ? { status: 'verified', verified_at: new Date().toISOString(), submitted_at: null, basis: 'no-submission' }
         : { status: 'pending', submitted_at: null };
     }
 

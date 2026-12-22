@@ -12,6 +12,21 @@ const logger = createLogger('PaymentService');
 const router: RouterType = Router();
 
 /**
+ * A wallet's balances, and whether its account exists on the network: an address is only a keypair until something is
+ * sent to it, so a worker who has never been paid has no account yet. Best-effort: any other Horizon trouble reports
+ * an empty balance and leaves `activated` out, because we do not know.
+ */
+async function walletState(address: string): Promise<{ balances: Horizon.HorizonApi.BalanceLine[]; activated?: boolean }> {
+  try {
+    return { balances: await stellar.getAccountBalance(address), activated: true };
+  } catch (err) {
+    if ((err as { response?: { status?: number } })?.response?.status === 404) return { balances: [], activated: false };
+    logger.warn('Balance lookup failed; returning empty', { address, error: String(err) });
+    return { balances: [] };
+  }
+}
+
+/**
  * GET /wallets/company — the caller's COMPANY wallet (owner/admin/member all
  * see the same one, since custody is per-company, not per-login). Needed
  * because a teammate's own x-user-id never has a wallet of its own to show.
@@ -30,13 +45,7 @@ router.get('/company', async (req, res) => {
   const address = result.rows[0]?.stellar_public_key;
   if (!address) return res.json({ address: null, balances: [] });
 
-  let balances: Horizon.HorizonApi.BalanceLine[] = [];
-  try {
-    balances = await stellar.getAccountBalance(address);
-  } catch (balErr) {
-    logger.warn('Balance lookup failed; returning empty', { address, error: String(balErr) });
-  }
-  res.json({ address, balances });
+  res.json({ address, ...(await walletState(address)) });
 });
 
 /**
@@ -116,15 +125,7 @@ router.get('/:userId', async (req, res) => {
     return res.json({ userId: req.params.userId, walletType: 'worker', address: null, balances: [] });
   }
 
-  // Balance lookup is best-effort: an unfunded account (Horizon 404) or any
-  // Horizon hiccup must not fail the endpoint — just report an empty balance.
-  let balances: Horizon.HorizonApi.BalanceLine[] = [];
-  try {
-    balances = await stellar.getAccountBalance(address);
-  } catch (balErr) {
-    logger.warn('Balance lookup failed; returning empty', { address, error: String(balErr) });
-  }
-  res.json({ userId: req.params.userId, walletType: 'worker', address, balances });
+  res.json({ userId: req.params.userId, walletType: 'worker', address, ...(await walletState(address)) });
 });
 
 export default router;

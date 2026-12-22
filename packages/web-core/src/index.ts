@@ -5,6 +5,7 @@
 export { api } from './client.js';
 export { apiErrorKind, apiErrorMessage, apiErrorStatus, type ApiErrorKind } from './errors.js';
 export { useLoad, type Loaded } from './useLoad.js';
+export { shownKyc, shownKycAll } from './kyc.js';
 export { useAuthStore, userFromToken } from './authStore.js';
 export {
   addPasskey,

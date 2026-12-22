@@ -306,6 +306,8 @@ test('the status says what verified rests on: a reviewer, an auto-approval or no
     const url = `http://127.0.0.1:${(auto.address() as AddressInfo).port}`;
     const none = await (await fetch(`${url}/${OWNER_B}/status`)).json() as any;
     assert.deepEqual([none.status, none.basis], ['verified', 'no-submission']);
+    const many = await (await fetch(`${url}/status/bulk`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ userIds: [OWNER_B] }) })).json() as any;
+    assert.deepEqual([many.statuses[OWNER_B].status, many.statuses[OWNER_B].basis], ['verified', 'no-submission']);
   } finally {
     auto.close();
   }

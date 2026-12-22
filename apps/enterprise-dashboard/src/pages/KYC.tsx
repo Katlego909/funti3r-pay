@@ -21,7 +21,7 @@ const FAQS = [
   },
   {
     question: 'How long does verification take?',
-    answer: "Most verifications complete within 1-3 business days. On testnet with auto-approve enabled, it's instant.",
+    answer: "Most verifications complete within 1-3 business days.",
   },
   {
     question: 'Is my data encrypted?',

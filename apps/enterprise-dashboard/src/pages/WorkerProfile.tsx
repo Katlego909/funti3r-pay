@@ -1,8 +1,9 @@
 import { useAuthStore, logout } from '@funti3r/web-core';
 import { useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { HiOutlineArrowRightOnRectangle, HiOutlineCheckCircle } from 'react-icons/hi2';
+import { HiOutlineArrowRightOnRectangle } from 'react-icons/hi2';
 import PasskeysSection from '../components/PasskeysSection.js';
+import VerificationBadge from '../components/VerificationBadge.js';
 import WalletInfo from '../components/WalletInfo.js';
 
 export default function WorkerProfile(): JSX.Element {
@@ -76,12 +77,7 @@ export default function WorkerProfile(): JSX.Element {
           <p style={{ margin: '0 0 12px 0', color: '#6b7280', fontSize: '14px' }}>
             {user.email}
           </p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <HiOutlineCheckCircle size={18} style={{ color: '#10b981' }} />
-            <span style={{ fontSize: '14px', color: '#10b981', fontWeight: '500' }}>
-              Verified Account
-            </span>
-          </div>
+          <VerificationBadge userId={user.userId} />
         </div>
       </div>
 
@@ -171,30 +167,7 @@ export default function WorkerProfile(): JSX.Element {
         <h2 style={{ fontSize: '16px', fontWeight: '600', marginBottom: '16px', color: '#111' }}>
           Security
         </h2>
-        <div
-          style={{
-            backgroundColor: '#f0fdf4',
-            border: '1px solid #dcfce7',
-            borderRadius: '8px',
-            padding: '16px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-          }}
-        >
-          <HiOutlineCheckCircle size={20} style={{ color: '#10b981', flexShrink: 0 }} />
-          <div>
-            <p style={{ margin: '0 0 4px 0', fontSize: '14px', fontWeight: '500', color: '#047857' }}>
-              Passkey Authentication Enabled
-            </p>
-            <p style={{ margin: 0, fontSize: '13px', color: '#059669' }}>
-              Your account is secured with WebAuthn
-            </p>
-          </div>
-        </div>
-        <div style={{ marginTop: 16 }}>
-          <PasskeysSection email={user.email} />
-        </div>
+        <PasskeysSection email={user.email} />
       </div>
 
       {/* Sign Out Button */}

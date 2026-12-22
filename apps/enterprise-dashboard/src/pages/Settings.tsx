@@ -1,7 +1,7 @@
 import { api, apiErrorMessage, useAuthStore } from '@funti3r/web-core';
 import { useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { HiOutlineBell, HiOutlineCheckCircle, HiOutlineGlobeAlt, HiOutlineShieldCheck, HiOutlineUser } from 'react-icons/hi2';
+import { HiOutlineBell, HiOutlineGlobeAlt, HiOutlineUser } from 'react-icons/hi2';
 import { toast } from 'sonner';
 import { TeamSection } from './settings/TeamSection.js';
 import { ToggleRow } from './settings/ToggleRow.js';
@@ -162,37 +162,22 @@ export default function Settings(): JSX.Element {
         <ToggleRow label="Weekly summary" description="A digest of your payout volume every Monday" checked={notifyWeekly} onChange={setNotifyWeekly} disabled />
       </div>
 
-      {/* Security */}
-      <div style={card}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-          <HiOutlineShieldCheck size={18} style={{ color: 'var(--primary)' }} />
-          <div style={sectionTitle}>Security</div>
+      {/* Save: only a company profile has anything to save here */}
+      {isEnterprise && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '12px' }}>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            style={{
+              padding: '12px 28px', background: saving ? 'var(--gray-300)' : 'var(--accent)', color: '#fff',
+              border: 'none', borderRadius: '10px', fontSize: '15px', fontWeight: 700,
+              cursor: saving ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
+            }}
+          >
+            {saving ? 'Saving…' : 'Save changes'}
+          </button>
         </div>
-        <p style={sectionDesc}>Passkey authentication is active on this account</p>
-        <div style={{
-          display: 'inline-flex', alignItems: 'center', gap: '8px',
-          padding: '8px 14px', borderRadius: '8px',
-          background: 'rgba(5,150,105,0.08)', color: 'var(--success)',
-          fontSize: '13px', fontWeight: 700,
-        }}>
-          <HiOutlineCheckCircle size={15} /> Passkey active
-        </div>
-      </div>
-
-      {/* Save */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '12px' }}>
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          style={{
-            padding: '12px 28px', background: saving ? 'var(--gray-300)' : 'var(--accent)', color: '#fff',
-            border: 'none', borderRadius: '10px', fontSize: '15px', fontWeight: 700,
-            cursor: saving ? 'not-allowed' : 'pointer', fontFamily: 'inherit',
-          }}
-        >
-          {saving ? 'Saving…' : 'Save changes'}
-        </button>
-      </div>
+      )}
 
       <div style={{ marginTop: '24px' }}>
         <YourData />

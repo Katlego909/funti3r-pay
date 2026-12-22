@@ -1,4 +1,4 @@
-import { api } from '@funti3r/web-core';
+import { api, shownKycAll } from '@funti3r/web-core';
 
 export interface Worker {
   id: string;
@@ -12,6 +12,7 @@ export interface Worker {
 
 export interface KYCStatus {
   status: string;
+  basis?: string;
   verified_at?: string;
   submitted_at?: string | null;
   expires_at?: string;
@@ -43,5 +44,5 @@ export async function getUserSummary(): Promise<{ total: number; byRole: Record<
 export async function getKYCStatusBulk(userIds: string[]): Promise<Record<string, KYCStatus>> {
   if (userIds.length === 0) return {};
   const { data } = await api.post<{ statuses: Record<string, KYCStatus> }>('/compliance/status/bulk', { userIds });
-  return data.statuses;
+  return shownKycAll(data.statuses);
 }
