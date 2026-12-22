@@ -18,6 +18,7 @@ import { useNotificationStore } from './store/notificationStore.js';
 import { useAuthStore, logout } from '@funti3r/web-core';
 import { AppShell, SkeletonPage } from '@funti3r/ui';
 import GlobalSearch from './components/GlobalSearch.js';
+import NotificationPanel from './components/NotificationPanel.js';
 import { Toaster } from 'sonner';
 import ErrorBoundary from './components/ErrorBoundary.js';
 // Shared styles (tables, cards, landing/legal layout) that several pages use without importing them themselves. They
@@ -108,111 +109,6 @@ const MENU_LINKS = [
   { to: '/profile', icon: HiOutlineUser, label: 'Profile' },
   { to: '/settings', icon: HiOutlineCog6Tooth, label: 'Settings' },
 ];
-
-function formatTimeAgo(dateStr: string): string {
-  const mins = Math.floor((Date.now() - new Date(dateStr).getTime()) / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.floor(hrs / 24)}d ago`;
-}
-
-function NotificationPanel({ onClose }: { onClose: () => void }): JSX.Element {
-  const { notifications, unreadCount, loading, markRead, markAllRead } = useNotificationStore();
-
-  return (
-    <>
-      <div style={{ position: 'fixed', inset: 0, zIndex: 149 }} onClick={onClose} />
-      <div style={{
-        position: 'absolute',
-        top: 'calc(100% + 8px)',
-        right: 0,
-        width: '360px',
-        background: '#fff',
-        border: '1px solid var(--gray-200)',
-        borderRadius: '16px',
-        boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
-        zIndex: 300,
-        overflow: 'hidden',
-      }}>
-        <div style={{
-          padding: '14px 18px',
-          borderBottom: '1px solid var(--gray-100)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-        }}>
-          <span style={{ fontWeight: 700, fontSize: '14px', color: 'var(--gray-900)' }}>
-            Notifications
-            {unreadCount > 0 && (
-              <span style={{ marginLeft: '6px', color: 'var(--accent)', fontWeight: 700 }}>
-                ({unreadCount})
-              </span>
-            )}
-          </span>
-          {unreadCount > 0 && (
-            <button
-              onClick={markAllRead}
-              style={{ fontSize: '12px', color: 'var(--gray-600)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, padding: 0 }}
-            >
-              Mark all read
-            </button>
-          )}
-        </div>
-
-        <div style={{ maxHeight: '420px', overflowY: 'auto' }}>
-          {loading && notifications.length === 0 ? (
-            <div style={{ padding: '32px', textAlign: 'center', fontSize: '13px', color: 'var(--gray-600)' }}>
-              Loading…
-            </div>
-          ) : notifications.length === 0 ? (
-            <div style={{ padding: '40px 24px', textAlign: 'center' }}>
-              <HiOutlineBell size={28} style={{ color: 'var(--gray-300)', marginBottom: '8px' }} />
-              <p style={{ fontSize: '13px', color: 'var(--gray-600)', margin: 0 }}>No notifications yet</p>
-            </div>
-          ) : (
-            notifications.map((n) => (
-              <div
-                key={n.id}
-                onClick={() => { if (!n.read_at) markRead(n.id); }}
-                style={{
-                  padding: '12px 18px',
-                  borderBottom: '1px solid var(--gray-100)',
-                  background: n.read_at ? '#fff' : 'var(--gray-50)',
-                  cursor: n.read_at ? 'default' : 'pointer',
-                  display: 'flex',
-                  gap: '10px',
-                  alignItems: 'flex-start',
-                }}
-              >
-                <div style={{
-                  width: '7px',
-                  height: '7px',
-                  borderRadius: '50%',
-                  background: n.read_at ? 'transparent' : 'var(--accent)',
-                  flexShrink: 0,
-                  marginTop: '5px',
-                }} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--gray-900)', marginBottom: '2px' }}>
-                    {n.title}
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--gray-600)', lineHeight: 1.5, marginBottom: '4px' }}>
-                    {n.body}
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--gray-300)' }}>
-                    {formatTimeAgo(n.created_at)}
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-    </>
-  );
-}
 
 function NotificationBell(): JSX.Element {
   const [open, setOpen] = useState(false);

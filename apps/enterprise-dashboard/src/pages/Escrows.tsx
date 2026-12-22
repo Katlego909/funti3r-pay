@@ -12,6 +12,7 @@ import EscrowTransactions from '../components/EscrowTransactions.js';
 import EscrowReviewLog from '../components/EscrowReviewLog.js';
 import RejectWorkModal from '../components/RejectWorkModal.js';
 import { EXPLORER } from '@funti3r/ui';
+import { useOpenParam } from '../hooks/useOpenParam.js';
 
 interface WorkerOption { id: string; email: string }
 /** Employers enter milestone amounts in USD; the XLM that gets locked is derived from the live price. */
@@ -184,7 +185,8 @@ export default function Escrows(): JSX.Element {
   const [expiresAt, setExpiresAt] = useState('');
 
   // Detail + confirms
-  const [selected, setSelected] = useState<Escrow | null>(null);
+  const [openId, setOpenId] = useOpenParam();
+  const selected = escrows.find((e) => e.id === openId) ?? null;
   const [pendingApprove, setPendingApprove] = useState<{ escrow: Escrow; idx: number } | null>(null);
   const [pendingRefund, setPendingRefund] = useState<Escrow | null>(null);
   const [pendingReject, setPendingReject] = useState<{ escrow: Escrow; idx: number } | null>(null);
@@ -197,7 +199,6 @@ export default function Escrows(): JSX.Element {
       .then((list) => {
         setEscrows(list);
         // Keep the open detail modal in sync after an action.
-        setSelected((sel) => (sel ? list.find((e) => e.id === sel.id) ?? null : null));
       })
       .catch((err) => setFailure({ message: apiErrorMessage(err, 'Failed to load your escrows'), kind: apiErrorKind(err) }))
       .finally(() => setLoading(false));
@@ -340,7 +341,7 @@ export default function Escrows(): JSX.Element {
               </thead>
               <tbody>
                 {escrows.map((e) => (
-                  <tr key={e.id} onClick={() => setSelected(e)} style={{ cursor: 'pointer' }}>
+                  <tr key={e.id} onClick={() => setOpenId(e.id)} style={{ cursor: 'pointer' }}>
                     <td data-label="Worker">{e.workerEmail}</td>
                     <td data-label="Total">{dc.format(e.total, e.tokenCode)}</td>
                     <td data-label="Milestones">{claimedCount(e)}/{e.milestones.length} claimed</td>
@@ -447,7 +448,7 @@ export default function Escrows(): JSX.Element {
         onApprove={(escrow, idx) => setPendingApprove({ escrow, idx })}
         onReject={(escrow, idx) => setPendingReject({ escrow, idx })}
         onRefund={(escrow) => setPendingRefund(escrow)}
-        onClose={() => setSelected(null)}
+        onClose={() => setOpenId(null)}
       />
 
       <RejectWorkModal

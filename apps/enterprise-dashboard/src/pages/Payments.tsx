@@ -10,6 +10,7 @@ import PaymentDetailModal from '../components/PaymentDetailModal.js';
 import { EmptyState, ErrorState, Modal, PageHeader, ExportButtons, CopyButton, SkeletonTable, StatusBadge, STATUS_TABS } from '@funti3r/ui';
 import { CURRENCY_META } from '../lib/currencyMeta.js';
 import { EXPLORER } from '@funti3r/ui';
+import { useOpenParam } from '../hooks/useOpenParam.js';
 
 interface WorkerOption { id: string; email: string; preferred_currency?: string; stellar_public_key?: string }
 interface BatchRow { workerId: string; amountUsd: string }
@@ -44,7 +45,7 @@ export default function Payments(): JSX.Element {
   const batchKeyRef = useRef<string | null>(null);
 
   // Payment detail modal
-  const [detailId, setDetailId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useOpenParam();
 
   // Filters
   const [statusFilter, setStatusFilter] = useState<string>('all');

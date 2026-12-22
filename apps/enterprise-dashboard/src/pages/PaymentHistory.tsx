@@ -14,6 +14,7 @@ import PaymentDetailModal from '../components/PaymentDetailModal.js';
 import { EmptyState, ErrorState, PageHeader, ExportButtons, SkeletonTable, StatusBadge, STATUS_TABS } from '@funti3r/ui';
 import IncomeStatementButton from '../components/IncomeStatementButton.js';
 import { EXPLORER } from '@funti3r/ui';
+import { useOpenParam } from '../hooks/useOpenParam.js';
 
 export default function PaymentHistory(): JSX.Element {
   const dc = useDisplayCurrency();
@@ -25,7 +26,7 @@ export default function PaymentHistory(): JSX.Element {
   const [failure, setFailure] = useState<{ message: string; kind: ApiErrorKind } | null>(null);
   // Bumped by "Try again": the load below runs again.
   const [attempt, setAttempt] = useState(0);
-  const [detailId, setDetailId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useOpenParam();
   const [exporting, setExporting] = useState(false);
 
   // Filters

@@ -7,6 +7,7 @@ import WorkerDetailDrawer from '../components/WorkerDetailDrawer.js';
 import { ConfirmDialog, EmptyState, ErrorState, Modal, PageHeader, ExportButtons, SkeletonPage, StatusBadge, KycBadge } from '@funti3r/ui';
 import InviteLinkModal from '../components/InviteLinkModal.js';
 import { exportWorkersCSV, exportWorkersPDF } from '../utils/export/workers.js';
+import { useOpenParam } from '../hooks/useOpenParam.js';
 
 interface WorkerRow extends Worker {
   kyc?: KYCStatus;
@@ -57,7 +58,7 @@ export default function Workers(): JSX.Element {
   const [failure, setFailure] = useState<{ message: string; kind: ApiErrorKind } | null>(null);
   // Bumped by "Try again": the load below runs again.
   const [attempt, setAttempt] = useState(0);
-  const [selectedWorker, setSelectedWorker] = useState<string | null>(null);
+  const [selectedWorker, setSelectedWorker] = useOpenParam();
   const [selectedKYC, setSelectedKYC] = useState<KYCDetail | null>(null);
   const [kycEvents, setKycEvents] = useState<KycEvent[]>([]);
   const [kycModalOpen, setKycModalOpen] = useState(false);
