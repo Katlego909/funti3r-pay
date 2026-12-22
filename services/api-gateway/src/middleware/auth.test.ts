@@ -69,6 +69,15 @@ test('public routes need no token, carry no identity, and never read an account 
   assert.equal(statusReads, 0);
 });
 
+test('only the listed sign-in paths are public: anything else under /auth, or a write to an invite, needs a token', async () => {
+  for (const path of ['/auth/some-new-route', '/auth/login/start/extra', '/users/me/passkeys']) {
+    assert.equal((await run(path, {}, 'POST')).status, 401, path);
+  }
+  assert.equal((await run('/invites/abc', {})).passed, true);
+  assert.equal((await run('/invites/abc', {}, 'POST')).status, 401);
+  assert.equal((await run('/invites/abc/accept', {})).status, 401);
+});
+
 test('a suspended or closed account is refused on every request, even with a token issued before', async () => {
   for (const path of ['/payouts', '/escrows', '/compliance/x', '/users/me']) {
     const r = await run(path, bearer('user-s'), 'POST');

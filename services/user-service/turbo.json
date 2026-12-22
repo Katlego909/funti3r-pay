@@ -1,0 +1,9 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "passThroughEnv": ["DATABASE_URL", "REDIS_URL", "CI"],
+      "cache": false
+    }
+  }
+}
