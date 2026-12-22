@@ -25,7 +25,7 @@ import WorkerMilestonesTable from '../components/WorkerMilestonesTable.js';
 import { useDisplayCurrency } from '../hooks/useDisplayCurrency.js';
 import { EXPLORER } from '@funti3r/ui';
 
-import type { WalletBalance, WalletResponse } from '../api/wallets.js';
+import { balanceUnknown, type WalletBalance, type WalletResponse } from '../api/wallets.js';
 
 export default function Wallet(): JSX.Element {
   const { user } = useAuthStore();
@@ -150,6 +150,9 @@ export default function Wallet(): JSX.Element {
               const code = bal.asset_code || (bal.asset_type === 'native' ? 'XLM' : bal.asset_type);
               return dc.convert(parseFloat(bal.balance), code);
             });
+            if (walletInfo && balanceUnknown(walletInfo)) {
+              return <ErrorState message="Could not read your balance just now. Your money is not affected." kind="other" onRetry={() => { setRefreshing(true); fetchWallet(); }} compact />;
+            }
             if (balances.length === 0) {
               return (
                 <EmptyState icon={HiOutlineBanknotes} title="No balance yet" message="Once your wallet receives payments, they appear here." />
@@ -163,7 +166,7 @@ export default function Wallet(): JSX.Element {
                   {total !== null ? dc.formatValue(total) : '—'}
                 </div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--gray-600)', marginTop: 4 }}>
-                  Everything in your wallet, shown in {dc.code}. Use "View on Explorer" above to see each asset.
+                  Everything in your wallet, shown in {dc.code}. Use "View on Explorer" below to see each asset.
                 </div>
                 {moneygramOn && (
                   <button
@@ -227,14 +230,18 @@ export default function Wallet(): JSX.Element {
                 label={<><HiOutlineClipboard size={14} /> Copy</>}
                 copiedLabel={<><HiCheck size={14} /> Copied</>}
               />
-              <a
-                href={`${EXPLORER}/account/${address}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', color: 'var(--primary)', fontWeight: 600, textDecoration: 'none' }}
-              >
-                View on Explorer <HiOutlineArrowTopRightOnSquare size={13} />
-              </a>
+              {walletInfo?.activated === false ? (
+                <span style={{ fontSize: '0.8rem', color: 'var(--gray-600)' }}>Activates with your first payment.</span>
+              ) : (
+                <a
+                  href={`${EXPLORER}/account/${address}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', color: 'var(--primary)', fontWeight: 600, textDecoration: 'none' }}
+                >
+                  View on Explorer <HiOutlineArrowTopRightOnSquare size={13} />
+                </a>
+              )}
             </div>
           ) : (
             <EmptyState compact title="No Stellar account yet" />

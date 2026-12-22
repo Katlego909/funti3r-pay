@@ -20,7 +20,7 @@ import {
   type PaymentSummary,
 } from '../api/payments.js';
 import { getUserSummary } from '../api/workers.js';
-import type { WalletBalance } from '../api/wallets.js';
+import { balanceUnknown, type WalletResponse } from '../api/wallets.js';
 import { getEscrowSummary, type EscrowSummary } from '../api/escrows.js';
 import { useDisplayCurrency } from '../hooks/useDisplayCurrency.js';
 import { api, apiErrorKind, apiErrorMessage, useAuthStore, type ApiErrorKind } from '@funti3r/web-core';
@@ -51,6 +51,7 @@ export default function Dashboard(): JSX.Element {
   const [userCount, setUserCount] = useState<number | null>(null);
   const [companyName, setCompanyName] = useState<string | null>(null);
   const [walletBalance, setWalletBalance] = useState<string | null>(null);
+  const [balanceFailed, setBalanceFailed] = useState(false);
   const [otherBalances, setOtherBalances] = useState<Array<{ code: string; balance: string }>>([]);
   const [escrow, setEscrow] = useState<EscrowSummary | null>(null);
   const [recent, setRecent] = useState<Payment[]>([]);
@@ -68,7 +69,13 @@ export default function Dashboard(): JSX.Element {
 
     async function fetchWalletBalance(): Promise<void> {
       try {
-        const { data } = await api.get<{ balances?: WalletBalance[] }>(isEnterprise ? '/wallets/company' : `/wallets/${user!.userId}`);
+        const { data } = await api.get<WalletResponse>(isEnterprise ? '/wallets/company' : `/wallets/${user!.userId}`);
+        if (balanceUnknown(data)) {
+          setWalletBalance(null);
+          setBalanceFailed(true);
+          return;
+        }
+        setBalanceFailed(false);
         const all = data.balances ?? [];
         const xlmBalance = all.find((b) => b.asset_type === 'native')?.balance;
         const others = all
@@ -77,7 +84,8 @@ export default function Dashboard(): JSX.Element {
         setWalletBalance(xlmBalance ?? '0');
         setOtherBalances(others);
       } catch {
-        setWalletBalance('0');
+        setWalletBalance(null);
+        setBalanceFailed(true);
       }
     }
 
@@ -182,7 +190,7 @@ export default function Dashboard(): JSX.Element {
         <MetricCard
           icon={HiOutlineBanknotes} accent="orange" label="Wallet Balance"
           value={walletBalance && walletTotal !== null ? dc.formatValue(walletTotal) : undefined}
-          note={walletBalance ? 'Current on-chain balance' : undefined}
+          note={balanceFailed ? 'Could not read your balance just now' : walletBalance ? 'Current on-chain balance' : undefined}
         />
         <MetricCard
           icon={HiOutlineBanknotes} accent="green" label={isEnterprise ? 'Total Payments' : 'Total Received'}

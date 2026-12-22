@@ -7,7 +7,6 @@ import WorkerDetailDrawer from '../components/WorkerDetailDrawer.js';
 import { ConfirmDialog, EmptyState, ErrorState, Modal, PageHeader, ExportButtons, SkeletonPage, StatusBadge, KycBadge } from '@funti3r/ui';
 import InviteLinkModal from '../components/InviteLinkModal.js';
 import { exportWorkersCSV, exportWorkersPDF } from '../utils/export/workers.js';
-import { EXPLORER } from '@funti3r/ui';
 
 interface WorkerRow extends Worker {
   kyc?: KYCStatus;
@@ -269,9 +268,8 @@ export default function Workers(): JSX.Element {
                   <td data-label="KYC"><KycBadge status={w.kyc?.status} /></td>
                   <td data-label="Wallet">
                     {w.stellar_public_key
-                      ? <a href={`${EXPLORER}/account/${w.stellar_public_key}`} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} style={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>
-                          {w.stellar_public_key.slice(0, 8)}…
-                        </a>
+                      // Plain text: the list can't tell whether the account exists yet. The row's drawer can, and links to it.
+                      ? <span style={{ fontFamily: 'monospace', fontSize: '0.75rem' }}>{w.stellar_public_key.slice(0, 8)}…</span>
                       : <StatusBadge variant="pending">None</StatusBadge>}
                   </td>
                   <td data-label="Joined">{new Date(w.created_at).toLocaleDateString()}</td>

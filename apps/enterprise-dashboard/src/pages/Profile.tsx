@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import {
   HiOutlineArrowRightOnRectangle,
-  HiOutlineShieldCheck,
 } from 'react-icons/hi2';
 import PasskeysSection from '../components/PasskeysSection.js';
 import WalletInfo from '../components/WalletInfo.js';
@@ -88,14 +87,6 @@ export default function Profile(): JSX.Element | null {
       {/* Security */}
       <section className="section" style={{ marginBottom: 14 }}>
         <h3>Security</h3>
-        <div className="status-item" style={{ cursor: 'default' }}>
-          <div className="status-dot completed" />
-          <div>
-            <div className="status-name">Passkey Authentication</div>
-            <div className="status-detail">Your account is secured with WebAuthn — no password required</div>
-          </div>
-          <HiOutlineShieldCheck size={18} style={{ color: 'var(--success)', marginLeft: 'auto' }} />
-        </div>
         <PasskeysSection email={user.email} />
       </section>
 

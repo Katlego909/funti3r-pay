@@ -20,4 +20,10 @@ export interface WalletResponse {
   walletType?: string;
   address?: string | null;
   balances?: WalletBalance[];
+  /** False while the address has no account on the network (never paid); absent when that could not be checked. */
+  activated?: boolean;
 }
+
+/** True when there is an address but its balance could not be read: not the same as an empty wallet. */
+export const balanceUnknown = (w: { address?: string | null; activated?: boolean }): boolean =>
+  !!w.address && w.activated === undefined;
