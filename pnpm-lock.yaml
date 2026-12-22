@@ -317,8 +317,6 @@ importers:
         specifier: ^18.2.0
         version: 18.3.29
 
-  packages/webauthn: {}
-
   services/analytics-service:
     dependencies:
       '@funti3r/database':
