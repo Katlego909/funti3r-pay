@@ -78,11 +78,11 @@ export default function MoneyGramCashoutModal({ open, onClose, onChanged }: Prop
     }
   }
 
-  /** The wallet's USDC plus its XLM, each converted first: two currencies are never added as raw amounts. */
+  /** The most one cash-out can be: one source funds it, so this is the largest of them, never their sum. */
   const cashoutLimit = (sm: MoneyGramSession): string => {
-    const usdc = dc.convert(sm.maxUsdc, 'USDC');
-    const xlm = dc.convert(sm.maxXlm, 'XLM');
-    return usdc === null || xlm === null ? '—' : dc.formatValue(usdc + xlm);
+    const usdc = [sm.maxUsdc, ...(sm.local ?? []).map((l) => l.maxUsdc)].map((v) => dc.convert(v, 'USDC'));
+    const all = [...usdc, dc.convert(sm.maxXlm, 'XLM')];
+    return all.every((v): v is number => v !== null) ? dc.formatValue(Math.max(...all)) : '—';
   };
 
   return (

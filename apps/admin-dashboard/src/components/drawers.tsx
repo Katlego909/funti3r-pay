@@ -142,7 +142,7 @@ export function CashoutDrawer({ cashout, onClose }: { cashout: Row | null; onClo
           <SectionTitle>Cash-out</SectionTitle>
           <Field label="Status"><Pill value={c.status} /></Field>
           <Field label="Worker"><AccountLink id={c.worker_id} email={c.worker_email} /></Field>
-          <Field label="Sent">{money(c.send_usdc, 'USDC')}{c.xlm_spent ? ` (${money(c.xlm_spent, 'XLM')} spent)` : ''}</Field>
+          <Field label="Sent">{money(c.send_usdc, 'USDC')}{c.xlm_spent ? ` (${money(c.xlm_spent, 'XLM')} spent)` : c.sold_amount ? ` (${money(c.sold_amount, c.sold_currency)} spent)` : ''}</Field>
           <Field label="Receives">{money(c.receive_amount, c.receive_currency)}</Field>
           <Field label="Country">{c.destination_country ?? '—'}</Field>
           {c.error && <Field label="Error"><span style={{ color: '#b91c1c' }}>{c.error}</span></Field>}

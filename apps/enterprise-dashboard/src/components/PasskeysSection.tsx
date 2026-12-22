@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { HiOutlineKey, HiOutlinePlus, HiOutlineTrash } from 'react-icons/hi2';
 import { addPasskey, apiErrorMessage, listPasskeys, removePasskey, useLoad, type PasskeyInfo } from '@funti3r/web-core';
 import { ConfirmDialog } from '@funti3r/ui';
+import { field } from '../pages/settings/styles.js';
 
 const when = (iso: string | null): string => (iso ? new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' }) : 'never');
 
@@ -60,7 +61,7 @@ export default function PasskeysSection({ email }: { email: string }): JSX.Eleme
       <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
         <input
           type="text" value={label} maxLength={60} placeholder="Name this device (optional)"
-          onChange={(e) => setLabel(e.target.value)} aria-label="Passkey name" style={{ flex: 1 }}
+          onChange={(e) => setLabel(e.target.value)} aria-label="Passkey name" style={{ ...field, flex: 1, width: 'auto', background: '#fff' }}
         />
         <button type="button" className="btn-primary" disabled={busy} onClick={() => void add()}>
           <HiOutlinePlus size={16} /> {busy ? 'Adding…' : 'Add a passkey'}

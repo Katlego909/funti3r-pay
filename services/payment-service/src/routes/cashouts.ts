@@ -3,9 +3,10 @@ import type { Router as RouterType } from 'express';
 import { query, recoveryHold } from '@funti3r/database';
 import { AppError, createLogger, decryptFromString } from '@funti3r/shared-utils';
 import { Memo } from '@stellar/stellar-sdk';
-import { HorizonRejectedError, SubmitOutcomeUnknownError, payExactWithXlm, sendPayment, spendableAsset, spendableXlm, type OnSigned } from '../lib/stellar.js';
+import { HorizonRejectedError, SubmitOutcomeUnknownError, payExactWithXlm, sendPayment, spendableAsset, spendableXlm, type OnSigned, payExactWithAsset, quoteSale, quoteSources } from '../lib/stellar.js';
 import { fromStroops } from '../lib/amounts.js';
-import { getCurrency } from '../lib/currencies.js';
+import { amountToUsd } from '../lib/fx.js';
+import { getCurrency, LOCAL_CURRENCY_CODES } from '../lib/currencies.js';
 import {
   checkDeposit, createSession, findClaimedTransaction, listTransactions,
   moneygramConfigured, moneygramPublicKey, moneygramSandbox,
@@ -40,6 +41,64 @@ async function workerPublicKey(workerId: string): Promise<string | undefined> {
   return r.rows[0]?.stellar_public_key;
 }
 
+/** How far above the quote, or above the real exchange rate, a local-currency sale may cost. */
+const LOCAL_SLIPPAGE = 0.05;
+
+/** The local currencies the wallet can spend right now. */
+async function localHoldings(pub: string): Promise<Array<{ code: string; issuer: string; amount: number }>> {
+  const held = await Promise.all(LOCAL_CURRENCY_CODES.map(async (code) => {
+    const issuer = getCurrency(code)?.issuer;
+    const amount = issuer ? Number(fromStroops(await spendableAsset(pub, code, issuer))) : 0;
+    return { code, issuer: issuer ?? '', amount };
+  }));
+  return held.filter((h) => h.amount > 0);
+}
+
+/**
+ * Those holdings that have a market into USDC, with the most USDC each can be cashed out for: what the market would
+ * pay, and never more than the balance is worth at the real exchange rate.
+ */
+async function sellableLocal(held: Array<{ code: string; issuer: string; amount: number }>): Promise<Array<{ code: string; amount: number; maxUsdc: number }>> {
+  const usdc = getCurrency('USDC');
+  if (!usdc?.issuer) return [];
+  const quoted = await Promise.all(held.map(async (h) => {
+    const [market, worth] = await Promise.all([
+      quoteSale(h, h.amount.toFixed(7), { code: usdc.code, issuer: usdc.issuer! }),
+      amountToUsd(h.code, h.amount),
+    ]);
+    // The market figure is held back by the slippage allowance, so it is one the sale can actually deliver.
+    return { code: h.code, amount: h.amount, maxUsdc: Math.floor(Math.min(market / (1 + LOCAL_SLIPPAGE), worth) * 1e7) / 1e7 };
+  }));
+  return quoted.filter((q) => q.maxUsdc > 0);
+}
+
+/**
+ * The local currency to sell for `amount` USDC, when XLM cannot cover it. Undefined leaves the payment to XLM. A wallet
+ * that holds local currency is refused here when none of it covers the amount: the amount is more than the balance is
+ * worth, or the market wants well over the real exchange rate for it.
+ */
+async function localSource(pub: string, amount: string, maxXlm: number): Promise<{ code: string; issuer: string; max: string } | undefined> {
+  const usdc = getCurrency('USDC');
+  const held = await localHoldings(pub);
+  if (!usdc?.issuer || !held.length) return undefined;
+  const quotes = await quoteSources(pub, usdc.code, usdc.issuer, amount);
+  if (quotes.some((q) => q.code === 'XLM' && q.cost <= maxXlm)) return undefined;
+  let worthMost = 0;
+  for (const h of held) {
+    const worth = await amountToUsd(h.code, h.amount);
+    worthMost = Math.max(worthMost, worth);
+    const quote = quotes.find((q) => q.code === h.code && q.issuer === h.issuer);
+    if (Number(amount) > worth || !quote) continue;
+    const fairCost = (h.amount / worth) * Number(amount);
+    const max = Math.min(h.amount, quote.cost * (1 + LOCAL_SLIPPAGE), fairCost * (1 + LOCAL_SLIPPAGE));
+    if (quote.cost <= max) return { code: h.code, issuer: h.issuer, max: max.toFixed(7) };
+  }
+  if (Number(amount) > worthMost) {
+    throw new AppError(422, `${amount} USDC is above the ${worthMost.toFixed(2)} USDC limit: that is what your balance is worth`, 'exceeds_send_max');
+  }
+  throw new AppError(422, 'Your balance cannot be converted at a fair rate right now. Try again later.', 'no_dex_path');
+}
+
 /** What a cash-out can spend from the wallet: its USDC as is, and its XLM (converted for any USDC it lacks). */
 async function cashoutFunds(pub: string): Promise<{ maxUsdc: number; maxXlm: number }> {
   const usdc = getCurrency('USDC');
@@ -58,7 +117,14 @@ router.post('/moneygram/session', recoveryHold(), async (req, res) => {
   const pub = await workerPublicKey(workerId);
   if (!pub) return res.status(400).json({ error: 'Your Stellar account is not set up' });
   const { maxUsdc, maxXlm } = await cashoutFunds(pub);
-  if (maxUsdc <= 0 && maxXlm <= 0) return res.status(409).json({ error: 'There is no balance available to cash out' });
+  const held = await localHoldings(pub);
+  const local = await sellableLocal(held);
+  if (maxUsdc <= 0 && maxXlm <= 0 && !local.length) {
+    const error = held.length
+      ? `Your ${held.map((h) => h.code).join(' and ')} cannot be converted to USDC right now. Try again later.`
+      : 'There is no balance available to cash out';
+    return res.status(409).json({ error });
+  }
   await ensureCleared(workerId, pub);
 
   const session = await createSession({ customerIdentifier: workerId, walletAddress: pub });
@@ -67,9 +133,11 @@ router.post('/moneygram/session', recoveryHold(), async (req, res) => {
     widgetUrl: session.widgetUrl,
     publicKey: moneygramPublicKey(),
     walletAddress: pub,
-    // What the wallet can spare right now: its USDC is sent as is, its XLM is converted for whatever USDC lacks.
+    // What the wallet can spare right now. One source funds a cash-out: its USDC as is, else its XLM or one local
+    // currency converted for the whole amount.
     maxUsdc,
     maxXlm,
+    local,
   });
 });
 
@@ -106,7 +174,9 @@ router.post('/moneygram/deposit', recoveryHold(), async (req, res) => {
   }
 
   const { maxUsdc, maxXlm } = await cashoutFunds(pub);
-  if (maxUsdc <= 0 && maxXlm <= 0) return res.status(409).json({ error: 'There is no balance available to cash out' });
+  if (maxUsdc <= 0 && maxXlm <= 0 && !(await localHoldings(pub)).length) {
+    return res.status(409).json({ error: 'There is no balance available to cash out' });
+  }
 
   // Take the cash-out. The unique MoneyGram transaction id means a forged or replayed request
   // can never pay one transaction twice. Only our own attempt that signed nothing can be taken again: a failed one,
@@ -139,13 +209,23 @@ router.post('/moneygram/deposit', recoveryHold(), async (req, res) => {
   const stored = (await query(`SELECT stellar_secret_key FROM users WHERE id = $1`, [workerId])).rows[0]?.stellar_secret_key;
   let hash: string;
   let spentXlm: string | null = null;
+  let sold: { currency: string; amount: string } | null = null;
   try {
     const usdc = getCurrency('USDC');
     if (!stored || !usdc?.issuer) throw new Error('USDC is not configured for this account');
     const secret = decryptFromString(stored);
+    const local = maxUsdc >= Number(claim.amount) ? undefined : await localSource(pub, claim.amount, maxXlm);
     if (maxUsdc >= Number(claim.amount)) {
       // The wallet already holds the USDC (from a USDC payout or escrow): send it as is, nothing to convert.
       hash = await sendPayment(secret, tx.depositAddress!, claim.amount, usdc.code, usdc.issuer, Memo.id(tx.depositMemo!), recordIntent);
+    } else if (local) {
+      // Strict-receive again, selling the local currency: MoneyGram gets exactly its USDC, or nothing moves.
+      const { hash: paidHash, sourceAmount } = await payExactWithAsset(
+        secret, local, tx.depositAddress!, usdc.code, usdc.issuer, claim.amount,
+        { memo: Memo.id(tx.depositMemo!), onSigned: recordIntent },
+      );
+      hash = paidHash;
+      sold = { currency: local.code, amount: sourceAmount };
     } else {
       // Strict-receive: MoneyGram gets exactly the USDC it asked for, delivered straight to its
       // deposit address with its memo. sendMax is the wallet's spendable XLM, so the network itself
@@ -182,8 +262,9 @@ router.post('/moneygram/deposit', recoveryHold(), async (req, res) => {
 
   // Confirmed by Horizon: no longer waiting for the chain's answer.
   await query(
-    `UPDATE cashouts SET xlm_spent = $3, settlement_unconfirmed_since = NULL WHERE id = $1 AND settlement_hash = $2`,
-    [cashoutId, hash, spentXlm],
+    `UPDATE cashouts SET xlm_spent = $3, sold_currency = $4, sold_amount = $5, settlement_unconfirmed_since = NULL
+      WHERE id = $1 AND settlement_hash = $2`,
+    [cashoutId, hash, spentXlm, sold?.currency ?? null, sold?.amount ?? null],
   );
   // Answer now. MoneyGram takes up to a minute to acknowledge a payment, and the gateway cuts a
   // request off after 30s — waiting here made a successful payment look like a failure to the
@@ -192,7 +273,7 @@ router.post('/moneygram/deposit', recoveryHold(), async (req, res) => {
     logger.warn('MoneyGram acknowledgement check failed', { cashoutId, error: String(err) }),
   );
   cashoutsTotal.inc({ outcome: 'paid' });
-  await audit({ actorId: workerId, actorRole: 'worker', action: 'cashout.paid', entityType: 'cashout', entityId: cashoutId, detail: { usdc: claim.amount, xlmSpent: spentXlm, txHash: hash } });
+  await audit({ actorId: workerId, actorRole: 'worker', action: 'cashout.paid', entityType: 'cashout', entityId: cashoutId, detail: { usdc: claim.amount, xlmSpent: spentXlm, sold, txHash: hash } });
   res.json({ txHash: hash, status: 'pending' });
 });
 
@@ -202,7 +283,7 @@ router.get('/', async (req, res) => {
   const workerId = requireWorker(req, res);
   if (!workerId) return;
   const r = await query(
-    `SELECT id, status, mg_status, settlement_hash, xlm_spent, send_usdc, reference_number, destination_country,
+    `SELECT id, status, mg_status, settlement_hash, xlm_spent, sold_currency, sold_amount, send_usdc, reference_number, destination_country,
               receive_amount, receive_currency, fee, fee_currency, error, created_at, completed_at
          FROM cashouts WHERE worker_id = $1 ORDER BY created_at DESC LIMIT 50`,
     [workerId],
@@ -215,6 +296,8 @@ router.get('/', async (req, res) => {
       mgStatus: c.mg_status ?? null,
       settlementHash: c.settlement_hash ?? null,
       xlmSpent: c.xlm_spent != null ? Number(c.xlm_spent) : null,
+      soldCurrency: c.sold_currency ?? null,
+      soldAmount: c.sold_amount != null ? Number(c.sold_amount) : null,
       sendUsdc: c.send_usdc ?? null,
       referenceNumber: c.reference_number ?? null,
       destinationCountry: c.destination_country ?? null,

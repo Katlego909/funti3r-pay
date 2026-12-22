@@ -36,13 +36,13 @@ function Receipt({ c }: { c: WalletCashout }): JSX.Element {
   const currency = r.receiveCurrency ?? '';
 
   const steps: Step[] = [];
-  if (r.xlmSold !== null) {
-    steps.push({ title: 'You cashed out', detail: 'Taken from your wallet balance', value: `${amount(r.xlmSold)} XLM` });
+  if (r.sold !== null) {
+    steps.push({ title: 'You cashed out', detail: 'Taken from your wallet balance', value: `${amount(r.sold.amount)} ${r.sold.code}` });
   }
   if (r.usdcSent !== null) {
     steps.push({
-      title: r.xlmSold !== null ? 'Swapped to US dollars' : 'Sent to MoneyGram',
-      detail: r.swapRate !== null ? `1 XLM = ${amount(r.swapRate, 4)} USDC on the Stellar exchange` : 'US dollars (USDC), paid to MoneyGram',
+      title: r.sold !== null ? 'Swapped to US dollars' : 'Sent to MoneyGram',
+      detail: r.swapRate !== null && r.sold ? `1 ${r.sold.code} = ${amount(r.swapRate, 4)} USDC on the Stellar exchange` : 'US dollars (USDC), paid to MoneyGram',
       note: r.swapRate !== null && c.sandbox
         ? 'On the test network XLM and USDC trade at about 1:1, so this rate is far better than the live market.'
         : undefined,

@@ -119,6 +119,8 @@ export interface MoneyGramSession {
   /** What the wallet can spare right now: its USDC is sent as is, its XLM converted for whatever USDC lacks. */
   maxUsdc: number;
   maxXlm: number;
+  /** Local balances that can be converted, with the most USDC each would fetch. */
+  local?: Array<{ code: string; amount: number; maxUsdc: number }>;
 }
 
 export async function getCashoutOptions(): Promise<{ moneygram: boolean }> {
@@ -148,6 +150,9 @@ export interface WalletCashout {
   /** Our USDC payment to MoneyGram. */
   settlementHash: string | null;
   xlmSpent: number | null;
+  /** The local currency sold to fund it, when one was. */
+  soldCurrency?: string | null;
+  soldAmount?: number | null;
   sendUsdc: string | null;
   /** The number the recipient quotes at the location to collect cash. */
   referenceNumber: string | null;

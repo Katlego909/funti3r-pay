@@ -11,7 +11,7 @@ const cashout = (over: Partial<WalletCashout> = {}): WalletCashout => ({
 describe('buildReceipt', () => {
   it('works the swap rate and the exchange rate out of what was stored', () => {
     const r = buildReceipt(cashout());
-    expect(r.xlmSold).toBe(479.33);
+    expect(r.sold).toEqual({ code: 'XLM', amount: 479.33 });
     expect(r.usdcSent).toBe(450);
     expect(r.swapRate).toBeCloseTo(0.9388, 4);
     expect(r.feeUsdc).toBe(13.9);
@@ -23,10 +23,16 @@ describe('buildReceipt', () => {
 
   it('keeps what it knows when the XLM cost was never recorded (older cash-outs)', () => {
     const r = buildReceipt(cashout({ xlmSpent: null, sendUsdc: '10', fee: '3', receiveAmount: '114.23' }));
-    expect(r.xlmSold).toBeNull();
+    expect(r.sold).toBeNull();
     expect(r.swapRate).toBeNull();
     expect(r.usdcConverted).toBe(7);
     expect(r.fxRate).toBeCloseTo(16.319, 3);
+  });
+
+  it('shows a local currency as what was sold', () => {
+    const r = buildReceipt(cashout({ xlmSpent: null, soldCurrency: 'ZAR', soldAmount: 88.5, sendUsdc: '5' }));
+    expect(r.sold).toEqual({ code: 'ZAR', amount: 88.5 });
+    expect(r.swapRate).toBeCloseTo(0.0565, 4);
   });
 
   it('has no exchange rate until MoneyGram has quoted, and ignores a fee in another currency', () => {

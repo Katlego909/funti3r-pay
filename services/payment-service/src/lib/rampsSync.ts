@@ -122,7 +122,7 @@ export async function reconcileUnconfirmedCashouts(): Promise<void> {
     // The guard on the hash means a row that changed since it was read is left alone.
     await query(
       `UPDATE cashouts
-          SET status = 'failed', settlement_hash = NULL, settlement_unconfirmed_since = NULL, xlm_spent = NULL,
+          SET status = 'failed', settlement_hash = NULL, settlement_unconfirmed_since = NULL, xlm_spent = NULL, sold_currency = NULL, sold_amount = NULL,
               error = $3
         WHERE id = $1 AND status = 'pending' AND settlement_hash = $2`,
       [row.id, row.settlement_hash, tx.found ? 'Payment failed on chain — safe to retry' : 'Not on chain after its time bound — safe to retry'],
