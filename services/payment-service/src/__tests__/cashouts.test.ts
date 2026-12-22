@@ -6,7 +6,7 @@ import { query } from '@funti3r/database';
 import { AppError } from '@funti3r/shared-utils';
 import app from '../app.js';
 import { ensureCleared, ComplianceBlockedError } from '../lib/clearance.js';
-import { payExactWithXlm, sendPayment, spendableAsset, spendableXlm, SubmitOutcomeUnknownError } from '../lib/stellar.js';
+import { payExactWithAsset, payExactWithXlm, quoteSale, quoteSources, sendPayment, spendableAsset, spendableXlm, SubmitOutcomeUnknownError } from '../lib/stellar.js';
 import * as mg from '../lib/moneygram.js';
 import { awaitRampsAcknowledgement } from '../lib/rampsSync.js';
 import { createQueryMock, WORKER_ID, ENTERPRISE_ID } from './helpers.js';
@@ -19,6 +19,11 @@ vi.mock('../lib/moneygram.js', async (importOriginal) => ({
   moneygramSandbox: vi.fn(() => true),
   createSession: vi.fn(),
   listTransactions: vi.fn(),
+}));
+// 18 ZAR to the dollar.
+vi.mock('../lib/fx.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/fx.js')>()),
+  amountToUsd: vi.fn(async (_code: string, amount: number) => amount / 18),
 }));
 vi.mock('../lib/rampsSync.js', () => ({ awaitRampsAcknowledgement: vi.fn(), applyRampsRecord: vi.fn(), syncPendingRamps: vi.fn() }));
 
@@ -101,7 +106,7 @@ describe('POST /cashouts/moneygram/session', () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       sessionToken: 'session-token', widgetUrl: expect.stringContaining('widget.html'),
-      publicKey: 'ramps_pk_sbox_public', walletAddress: WALLET, maxUsdc: 0, maxXlm: 180.5,
+      publicKey: 'ramps_pk_sbox_public', walletAddress: WALLET, maxUsdc: 0, maxXlm: 180.5, local: [],
     });
     expect(mg.createSession).toHaveBeenCalledWith({ customerIdentifier: WORKER_ID, walletAddress: WALLET });
   });
@@ -237,7 +242,7 @@ describe('POST /cashouts/moneygram/deposit', () => {
     expect(res.body).toEqual({ txHash: 'usdc-payment-hash', status: 'pending' });
     expect(calls(INTENT.match)[0][1]).toEqual([CASHOUT_ID, 'usdc-payment-hash']);
     // Once Horizon confirmed it: what the cash-out actually cost, and no longer waiting for the chain's answer.
-    expect(calls(/SET xlm_spent = \$3, settlement_unconfirmed_since = NULL/)[0][1]).toEqual([CASHOUT_ID, 'usdc-payment-hash', '92.6']);
+    expect(calls(/SET xlm_spent = \$3, sold_currency/)[0]![1]).toEqual([CASHOUT_ID, 'usdc-payment-hash', '92.6', null, null]);
     expect(awaitRampsAcknowledgement).toHaveBeenCalledWith(CASHOUT_ID, 'mg-tx-1');
   });
 
@@ -314,5 +319,88 @@ describe('GET /cashouts', () => {
     expect(res.status).toBe(200);
     expect(res.body.cashouts[0]).toMatchObject({ id: CASHOUT_ID, xlmSpent: 319.5447867, referenceNumber: '99373343', sandbox: true });
     expect(vi.mocked(query).mock.calls.find(([sql]) => /FROM cashouts/.test(sql))![1]).toEqual([WORKER_ID]);
+  });
+});
+
+describe('cashing out a local currency', () => {
+  const ZAR = process.env.STELLAR_AFRICA_ISSUER!;
+  const run = () => createQueryMock([PUBKEY, SECRET, TAKE, INTENT]);
+  /** A wallet holding only `rand` ZAR, which the market prices at `cost` ZAR for the USDC asked for. */
+  const onlyRand = (rand: number, cost: number) => {
+    vi.mocked(query).mockImplementation(run());
+    vi.mocked(spendableXlm).mockResolvedValue(0);
+    vi.mocked(spendableAsset).mockImplementation(async (_pub, code) => (code === 'ZAR' ? BigInt(Math.round(rand * 1e7)) : 0n));
+    vi.mocked(quoteSources).mockResolvedValue([{ code: 'ZAR', issuer: ZAR, cost }]);
+  };
+
+  beforeEach(() => {
+    vi.mocked(spendableAsset).mockReset().mockResolvedValue(0n);
+    vi.mocked(quoteSale).mockReset().mockResolvedValue(0);
+    vi.mocked(quoteSources).mockReset().mockResolvedValue([]);
+    vi.mocked(sendPayment).mockReset();
+    vi.mocked(payExactWithAsset).mockReset().mockImplementation((async (...args: any[]) => {
+      await args[6]?.onSigned?.('zar-hash', new Date());
+      return { hash: 'zar-hash', sourceAmount: '180' };
+    }) as never);
+  });
+
+  it('opens a session and offers what the balance would fetch', async () => {
+    onlyRand(210, 180);
+    vi.mocked(quoteSale).mockResolvedValue(10.5);
+    // Worth 11.67 USDC at the real rate, so the market's 10.5 less slippage is the lower figure.
+    vi.mocked(mg.createSession).mockResolvedValue({ sessionToken: 't', widgetUrl: 'u' } as never);
+    const res = await session();
+    expect(res.status).toBe(200);
+    expect(res.body.local).toEqual([{ code: 'ZAR', amount: 210, maxUsdc: 10 }]);
+  });
+
+  it('says why when there is a balance but no market for it', async () => {
+    onlyRand(210, 180);
+    const res = await session();
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/ZAR cannot be converted/);
+  });
+
+  it('pays MoneyGram by selling ZAR, capped at the quote plus slippage, and records the sale', async () => {
+    onlyRand(500, 180);
+    const res = await deposit();
+    expect(res.status).toBe(200);
+    expect(vi.mocked(payExactWithAsset).mock.calls[0]![1]).toEqual({ code: 'ZAR', issuer: ZAR, max: '189.0000000' });
+    expect(vi.mocked(payExactWithAsset).mock.calls[0]![5]).toBe('10');
+    expect(payExactWithXlm).not.toHaveBeenCalled();
+    expect(calls(/SET xlm_spent = \$3, sold_currency/)[0]![1]).toEqual([CASHOUT_ID, 'zar-hash', null, 'ZAR', '180']);
+  });
+
+  it('never offers the network more than the wallet holds', async () => {
+    onlyRand(182, 180);
+    await deposit();
+    expect(vi.mocked(payExactWithAsset).mock.calls[0]![1]).toMatchObject({ max: '182.0000000' });
+  });
+
+  it('never offers, or pays out, more than the balance is worth, however cheap the market is', async () => {
+    onlyRand(106, 9.4);
+    vi.mocked(quoteSale).mockResolvedValue(112);
+    vi.mocked(mg.createSession).mockResolvedValue({ sessionToken: 't', widgetUrl: 'u' } as never);
+    expect((await session()).body.local[0].maxUsdc).toBeCloseTo(106 / 18, 6);
+    const res = await deposit();
+    expect(res.status).toBe(422);
+    expect(res.body.error).toMatch(/above the 5\.89 USDC limit/);
+    expect(payExactWithAsset).not.toHaveBeenCalled();
+  });
+
+  it('refuses a market that wants well over the real rate', async () => {
+    onlyRand(500, 200);
+    const res = await deposit();
+    expect(res.status).toBe(422);
+    expect(payExactWithAsset).not.toHaveBeenCalled();
+  });
+
+  it('keeps using XLM when XLM covers the amount', async () => {
+    onlyRand(500, 180);
+    vi.mocked(spendableXlm).mockResolvedValue(180.5);
+    vi.mocked(quoteSources).mockResolvedValue([{ code: 'XLM', cost: 90 }, { code: 'ZAR', issuer: ZAR, cost: 180 }]);
+    await deposit();
+    expect(payExactWithXlm).toHaveBeenCalled();
+    expect(payExactWithAsset).not.toHaveBeenCalled();
   });
 });

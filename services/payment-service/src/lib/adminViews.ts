@@ -96,7 +96,7 @@ export async function listEscrows(q: ListQuery & { frozen?: string }, deps: Admi
   return { escrows: rows.rows, limit, offset };
 }
 
-const CASHOUT_COLUMNS = `c.id, c.worker_id, u.email AS worker_email, c.status, c.mg_status, c.send_usdc, c.xlm_spent,
+const CASHOUT_COLUMNS = `c.id, c.worker_id, u.email AS worker_email, c.status, c.mg_status, c.send_usdc, c.xlm_spent, c.sold_currency, c.sold_amount,
   c.settlement_hash, c.reference_number, c.destination_country, c.receive_amount, c.receive_currency, c.error,
   c.created_at, c.completed_at`;
 

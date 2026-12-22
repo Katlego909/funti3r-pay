@@ -13,11 +13,11 @@ const num = (v: string | number | null | undefined): number | null => {
  * reported its quote).
  */
 export interface CashoutReceipt {
-  /** XLM taken from the wallet. */
-  xlmSold: number | null;
   /** USDC bought with it, and sent to MoneyGram. */
   usdcSent: number | null;
-  /** USDC received per 1 XLM sold. */
+  /** What was sold for the USDC: XLM or a local currency. Null when the wallet's USDC was sent as it was. */
+  sold: { code: string; amount: number } | null;
+  /** USDC received per 1 unit sold. */
   swapRate: number | null;
   /** MoneyGram's fee in USDC (null when it is not in USDC or not reported). */
   feeUsdc: number | null;
@@ -30,16 +30,19 @@ export interface CashoutReceipt {
 }
 
 export function buildReceipt(c: WalletCashout): CashoutReceipt {
-  const xlmSold = num(c.xlmSpent);
+  const xlm = num(c.xlmSpent);
+  const local = num(c.soldAmount);
+  const sold = xlm !== null ? { code: 'XLM', amount: xlm }
+    : local !== null && c.soldCurrency ? { code: c.soldCurrency, amount: local } : null;
   const usdcSent = num(c.sendUsdc);
   const fee = num(c.fee);
   const feeUsdc = fee !== null && (c.feeCurrency ?? 'USDC').toUpperCase().startsWith('USD') ? fee : null;
   const usdcConverted = usdcSent !== null ? usdcSent - (feeUsdc ?? 0) : null;
   const receiveAmount = num(c.receiveAmount);
   return {
-    xlmSold,
+    sold,
     usdcSent,
-    swapRate: xlmSold && usdcSent !== null ? usdcSent / xlmSold : null,
+    swapRate: sold?.amount && usdcSent !== null ? usdcSent / sold.amount : null,
     feeUsdc,
     usdcConverted,
     fxRate: receiveAmount !== null && usdcConverted ? receiveAmount / usdcConverted : null,

@@ -34,6 +34,7 @@ const horizon = new Horizon.Server(HORIZON_URL);
 const CURRENCIES = ['NGN', 'KES', 'GHS', 'ZAR', 'UGX'] as const;
 const ISSUE_AMOUNT = '100000000';   // 100M units of each local currency to the distributor
 const OFFER_AMOUNT = '90000000';    // amount of each currency offered for sale
+const XLM_OFFER_AMOUNT = '300'; // XLM offered per currency for the way back (friendbot gives 10,000)
 
 async function friendbot(pub: string) {
   try {
@@ -120,6 +121,20 @@ async function main() {
     console.log(`  issued ${ISSUE_AMOUNT} ${code} to distributor`);
   }
 
+  // Cancel the offers of earlier runs first: they hold stale rates, and an old one would cross a new one.
+  for (;;) {
+    const { records } = await horizon.offers().forAccount(distKp.publicKey()).limit(50).call();
+    if (!records.length) break;
+    await submit((b) => records.forEach((o) => b.addOperation(Operation.manageSellOffer({
+      selling: o.selling.asset_type === 'native' ? Asset.native() : new Asset(o.selling.asset_code!, o.selling.asset_issuer!),
+      buying: o.buying.asset_type === 'native' ? Asset.native() : new Asset(o.buying.asset_code!, o.buying.asset_issuer!),
+      amount: '0',
+      price: o.price,
+      offerId: o.id,
+    }))), distKp);
+    console.log(`  cancelled ${records.length} old offers`);
+  }
+
   // 6. Distributor places "sell <local> for XLM" offers at live FX.
   //    Price = XLM per 1 local unit = (1/localPerUsd) / xlmUsd.
   for (const code of CURRENCIES) {
@@ -135,6 +150,20 @@ async function main() {
       offerId: '0',     // create (or replace via passive? keep simple)
     })), distKp);
     console.log(`  offer: sell ${code} @ ${price} XLM  (1 USD = ${localPerUsd} ${code})`);
+  }
+
+  // 6b. And the other way, so a worker's local balance can be converted to USDC (cash-out): sell XLM for each currency,
+  //     2% off the rate so these never cross the offers above.
+  for (const code of CURRENCIES) {
+    const localPerXlm = Number(fx[code]) * xlmUsd;
+    await submit((b) => b.addOperation(Operation.manageSellOffer({
+      selling: Asset.native(),
+      buying: new Asset(code, issuerKp.publicKey()),
+      amount: XLM_OFFER_AMOUNT,
+      price: (localPerXlm * 1.02).toFixed(7),
+      offerId: '0',
+    })), distKp);
+    console.log(`  offer: buy ${code} with XLM`);
   }
 
   // 7. Verify a path now exists XLM → each currency.

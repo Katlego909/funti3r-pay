@@ -15,11 +15,13 @@ export interface ExportCashout {
   fee: string | null;
   feeCurrency: string | null;
   xlmSpent: number | null;
+  soldCurrency?: string | null;
+  soldAmount?: number | null;
   settlementHash: string | null;
   sandbox: boolean;
 }
 
-const CASHOUT_HEADERS = ['Date', 'Status', 'Recipient Collects', 'Country', 'Pickup Reference', 'Sent (USDC)', 'Fee', 'XLM Spent', 'Settlement Tx', 'Mode'];
+const CASHOUT_HEADERS = ['Date', 'Status', 'Recipient Collects', 'Country', 'Pickup Reference', 'Sent (USDC)', 'Fee', 'Converted From', 'Settlement Tx', 'Mode'];
 const cashoutRow = (c: ExportCashout): (string | number)[] => [
   new Date(c.createdAt).toLocaleString(),
   c.status,
@@ -28,7 +30,7 @@ const cashoutRow = (c: ExportCashout): (string | number)[] => [
   c.referenceNumber ?? '',
   c.sendUsdc ?? '',
   c.fee ? `${c.fee}${c.feeCurrency ? ` ${c.feeCurrency}` : ''}` : '',
-  c.xlmSpent ?? '',
+  c.xlmSpent != null ? `${c.xlmSpent} XLM` : c.soldAmount != null ? `${c.soldAmount} ${c.soldCurrency}` : '',
   c.settlementHash ?? '',
   c.sandbox ? 'Sandbox (no cash dispensed)' : 'Live',
 ];

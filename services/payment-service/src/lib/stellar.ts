@@ -368,18 +368,19 @@ export async function ensureTrustline(
 }
 
 /**
- * Cross-asset payout: the source spends native XLM and the destination receives
+ * Cross-asset payout: the source spends one asset it holds (native XLM for payouts) and the destination receives
  * an EXACT amount of `destAsset` (e.g. USDC), routed through the Stellar DEX via
- * a strict-receive path payment. Returns the tx hash and how much XLM was spent.
+ * a strict-receive path payment. Returns the tx hash and how much of it was spent.
  *
  * The destination must already hold a trustline to destAsset.
  *
- * `sendMaxXlm` is a hard ceiling on the XLM spent (the network rejects the payment
+ * `sendMax` is a hard ceiling on what is spent (the network rejects the payment
  * if the DEX would need more) — pass it to cap a payout at a known amount instead
  * of relying on the default price-plus-slippage ceiling. `memo` overrides the
  * default hash memo (e.g. a numeric ID memo an anchor requires).
  */
-async function payExactWithXlmUnlocked(
+async function payExactUnlocked(
+  sendAsset: Asset,
   sourceSecret: string,
   destinationPublic: string,
   destAssetCode: string,
@@ -387,8 +388,8 @@ async function payExactWithXlmUnlocked(
   destAmount: string,
   slippage = 0.05,
   memoHash?: Buffer,
-  options: { sendMaxXlm?: string; memo?: Memo; onSigned?: OnSigned } = {},
-): Promise<{ hash: string; sourceAmountXlm: string }> {
+  options: { sendMax?: string; memo?: Memo; onSigned?: OnSigned } = {},
+): Promise<{ hash: string; sourceAmount: string }> {
   const sourceKeypair = Keypair.fromSecret(sourceSecret);
   const destAsset = new Asset(destAssetCode, destAssetIssuer);
 
@@ -399,19 +400,21 @@ async function payExactWithXlmUnlocked(
   if (!paths.records || paths.records.length === 0) {
     throw new AppError(422, `No DEX path to deliver ${destAmount} ${destAssetCode}`, 'no_dex_path');
   }
-  // Only paths that START in XLM: the payment below spends native XLM. Without this
-  // filter a sender who also holds the destination asset (or any other) would match
-  // their own cheaper non-XLM path and we would build a payment that can't succeed.
-  const xlmPaths = paths.records.filter((r) => r.source_asset_type === 'native');
-  if (xlmPaths.length === 0) {
-    throw new AppError(422, `No DEX path from XLM to deliver ${destAmount} ${destAssetCode}`, 'no_dex_path');
+  // Only paths that START in the asset being spent. Without this filter a sender who holds the destination asset (or
+  // any other) would match their own cheaper path and we would build a payment that can't succeed.
+  const from = sendAsset.isNative() ? 'XLM' : sendAsset.getCode();
+  const own = paths.records.filter((r) => (sendAsset.isNative()
+    ? r.source_asset_type === 'native'
+    : r.source_asset_code === sendAsset.getCode() && r.source_asset_issuer === sendAsset.getIssuer()));
+  if (own.length === 0) {
+    throw new AppError(422, `No DEX path from ${from} to deliver ${destAmount} ${destAssetCode}`, 'no_dex_path');
   }
-  const best = xlmPaths.reduce((a, b) =>
+  const best = own.reduce((a, b) =>
     Number(a.source_amount) <= Number(b.source_amount) ? a : b,
   );
-  const sendMax = options.sendMaxXlm ?? (Number(best.source_amount) * (1 + slippage)).toFixed(7);
+  const sendMax = options.sendMax ?? (Number(best.source_amount) * (1 + slippage)).toFixed(7);
   if (Number(best.source_amount) > Number(sendMax)) {
-    throw new AppError(422, `Delivering ${destAmount} ${destAssetCode} needs ${best.source_amount} XLM, above the ${sendMax} XLM limit`, 'exceeds_send_max');
+    throw new AppError(422, `Delivering ${destAmount} ${destAssetCode} needs ${best.source_amount} ${from}, above the ${sendMax} ${from} limit`, 'exceeds_send_max');
   }
 
   const account = await horizon.loadAccount(sourceKeypair.publicKey());
@@ -429,7 +432,7 @@ async function payExactWithXlmUnlocked(
   const tx = builder
     .addOperation(
       Operation.pathPaymentStrictReceive({
-        sendAsset: Asset.native(),
+        sendAsset,
         sendMax,
         destination: destinationPublic,
         destAsset,
@@ -446,9 +449,66 @@ async function payExactWithXlmUnlocked(
     hash: result.hash,
     destAmount,
     destAssetCode,
-    sourceAmountXlm: best.source_amount,
+    sourceAsset: from,
+    sourceAmount: best.source_amount,
   });
-  return { hash: result.hash, sourceAmountXlm: best.source_amount };
+  return { hash: result.hash, sourceAmount: best.source_amount };
+}
+
+async function payExactWithXlmUnlocked(
+  sourceSecret: string,
+  destinationPublic: string,
+  destAssetCode: string,
+  destAssetIssuer: string,
+  destAmount: string,
+  slippage = 0.05,
+  memoHash?: Buffer,
+  options: { sendMaxXlm?: string; memo?: Memo; onSigned?: OnSigned } = {},
+): Promise<{ hash: string; sourceAmountXlm: string }> {
+  const { sendMaxXlm, ...rest } = options;
+  const { hash, sourceAmount } = await payExactUnlocked(
+    Asset.native(), sourceSecret, destinationPublic, destAssetCode, destAssetIssuer, destAmount, slippage, memoHash,
+    { ...rest, sendMax: sendMaxXlm },
+  );
+  return { hash, sourceAmountXlm: sourceAmount };
+}
+
+/** The same, spending an issued asset the source holds, never more than `sendMax` of it. */
+async function payExactWithAssetUnlocked(
+  sourceSecret: string,
+  send: { code: string; issuer: string; max: string },
+  destinationPublic: string,
+  destAssetCode: string,
+  destAssetIssuer: string,
+  destAmount: string,
+  options: { memo?: Memo; onSigned?: OnSigned } = {},
+): Promise<{ hash: string; sourceAmount: string }> {
+  return payExactUnlocked(
+    new Asset(send.code, send.issuer), sourceSecret, destinationPublic, destAssetCode, destAssetIssuer, destAmount,
+    0, undefined, { ...options, sendMax: send.max },
+  );
+}
+
+/** What delivering `amount` of an asset would cost from each thing `publicKey` holds, cheapest route per source. */
+export async function quoteSources(
+  publicKey: string, code: string, issuer: string, amount: string,
+): Promise<Array<{ code: string; issuer?: string; cost: number }>> {
+  const paths = await horizon.strictReceivePaths(publicKey, new Asset(code, issuer), amount).call();
+  return (paths.records ?? []).map((r) => ({
+    code: r.source_asset_type === 'native' ? 'XLM' : r.source_asset_code,
+    issuer: r.source_asset_issuer,
+    cost: Number(r.source_amount),
+  }));
+}
+
+/** The most of `dest` that selling `amount` of an issued asset would buy right now; 0 when there is no market. */
+export async function quoteSale(
+  send: { code: string; issuer: string }, amount: string, dest: { code: string; issuer: string },
+): Promise<number> {
+  const paths = await horizon
+    .strictSendPaths(new Asset(send.code, send.issuer), amount, [new Asset(dest.code, dest.issuer)])
+    .call();
+  return Math.max(0, ...(paths.records ?? []).map((r) => Number(r.destination_amount)));
 }
 
 // ── Claimable balances ────────────────────────────────────────────────────────
@@ -660,4 +720,5 @@ export async function payoutOutcome(
 export const sendPayment = serialized(sendPaymentUnlocked);
 export const addTrustline = serialized(addTrustlineUnlocked);
 export const payExactWithXlm = serialized(payExactWithXlmUnlocked);
+export const payExactWithAsset = serialized(payExactWithAssetUnlocked);
 export const createClaimableBalance = serialized(createClaimableBalanceUnlocked);
